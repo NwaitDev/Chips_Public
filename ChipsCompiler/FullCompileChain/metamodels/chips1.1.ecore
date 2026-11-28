@@ -129,7 +129,6 @@
   <eSubpackages name="statements" nsURI="http://chips/statements" nsPrefix="chips.statements">
     <eClassifiers xsi:type="ecore:EClass" name="system_statement" abstract="true"/>
     <eClassifiers xsi:type="ecore:EClass" name="node_statement" abstract="true"/>
-    <eClassifiers xsi:type="ecore:EClass" name="implementation_statement" abstract="true"/>
     <eClassifiers xsi:type="ecore:EClass" name="primitive_statement" abstract="true"
         eSuperTypes="#//statements/node_statement"/>
     <eClassifiers xsi:type="ecore:EClass" name="collective_statement" abstract="true"/>
@@ -336,14 +335,6 @@
         <eStructuralFeatures xsi:type="ecore:EReference" name="else_statements" upperBound="-1"
             eType="#//statements/system_statement" containment="true"/>
       </eClassifiers>
-      <eClassifiers xsi:type="ecore:EClass" name="implements_statement" eSuperTypes="#//statements/system_statement">
-        <eStructuralFeatures xsi:type="ecore:EReference" name="implemented" lowerBound="1"
-            eType="#//systemspecific/interface" containment="true"/>
-        <eStructuralFeatures xsi:type="ecore:EReference" name="implementer" lowerBound="1"
-            eType="#//systemspecific/implementer" containment="true"/>
-        <eStructuralFeatures xsi:type="ecore:EReference" name="implmentation" lowerBound="1"
-            eType="#//definitions/implementation_definition"/>
-      </eClassifiers>
       <eClassifiers xsi:type="ecore:EClass" name="channel_plugging" eSuperTypes="#//statements/system_statement">
         <eStructuralFeatures xsi:type="ecore:EReference" name="eater" lowerBound="1"
             eType="#//systemspecific/expressions/eater/channel_eater" containment="true"/>
@@ -393,21 +384,6 @@
             eType="#//systemspecific/bool_logical_feeder" containment="true"/>
       </eClassifiers>
     </eSubpackages>
-    <eSubpackages name="implementation" nsURI="http://chips/statements/implementation"
-        nsPrefix="chips.statements.implementation">
-      <eClassifiers xsi:type="ecore:EClass" name="channel_aliasing" eSuperTypes="#//statements/implementation_statement">
-        <eStructuralFeatures xsi:type="ecore:EReference" name="implementing_channel"
-            lowerBound="1" eType="#//statements/node/channel_declaration"/>
-        <eStructuralFeatures xsi:type="ecore:EReference" name="implemented_channel"
-            lowerBound="1" eType="#//statements/node/channel_declaration"/>
-      </eClassifiers>
-      <eClassifiers xsi:type="ecore:EClass" name="contextual_aliasing" eSuperTypes="#//statements/implementation_statement">
-        <eStructuralFeatures xsi:type="ecore:EReference" name="implementing_var" lowerBound="1"
-            eType="#//statements/node/contextual_declaration"/>
-        <eStructuralFeatures xsi:type="ecore:EReference" name="implemented_var" lowerBound="1"
-            eType="#//statements/node/contextual_declaration"/>
-      </eClassifiers>
-    </eSubpackages>
     <eSubpackages name="node" nsURI="http://chips/statements/node" nsPrefix="chips.statements.node">
       <eClassifiers xsi:type="ecore:EClass" name="channel_declaration" eSuperTypes="#//statements/node_statement">
         <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" lowerBound="1"
@@ -426,11 +402,11 @@
       </eClassifiers>
       <eClassifiers xsi:type="ecore:EClass" name="contextual_float_declaration" eSuperTypes="#//statements/node/contextual_declaration">
         <eStructuralFeatures xsi:type="ecore:EReference" name="variable" lowerBound="1"
-            eType="#//statements/primitive/float_declaration" containment="true"/>
+            eType="#//variables/node/float" containment="true" eOpposite="#//variables/node/float/declaration"/>
       </eClassifiers>
       <eClassifiers xsi:type="ecore:EClass" name="contextual_bool_declaration" eSuperTypes="#//statements/node/contextual_declaration">
         <eStructuralFeatures xsi:type="ecore:EReference" name="variable" lowerBound="1"
-            eType="#//statements/primitive/bool_declaration"/>
+            eType="#//variables/node/bool" containment="true" eOpposite="#//variables/node/bool/declaration"/>
       </eClassifiers>
     </eSubpackages>
   </eSubpackages>
@@ -607,14 +583,6 @@
           eType="#//parameters/physical_parameter" containment="true"/>
       <eStructuralFeatures xsi:type="ecore:EReference" name="actuator" upperBound="-1"
           eType="#//outputs/physical_output" containment="true"/>
-    </eClassifiers>
-    <eClassifiers xsi:type="ecore:EClass" name="implementation_definition" eSuperTypes="#//definitions/definition">
-      <eStructuralFeatures xsi:type="ecore:EReference" name="implemented_object" lowerBound="1"
-          eType="#//definitions/object_definition"/>
-      <eStructuralFeatures xsi:type="ecore:EReference" name="implementing_node" lowerBound="1"
-          eType="#//definitions/node_definition"/>
-      <eStructuralFeatures xsi:type="ecore:EReference" name="having_statements" upperBound="-1"
-          eType="#//statements/implementation_statement" containment="true"/>
     </eClassifiers>
     <eClassifiers xsi:type="ecore:EClass" name="collective_function_definition" eSuperTypes="#//definitions/definition">
       <eStructuralFeatures xsi:type="ecore:EAttribute" name="collective_function_type"
@@ -1386,8 +1354,6 @@
     <eClassifiers xsi:type="ecore:EClass" name="node_variable_expression" abstract="true"/>
     <eClassifiers xsi:type="ecore:EClass" name="linkable" abstract="true"/>
     <eClassifiers xsi:type="ecore:EClass" name="support" abstract="true"/>
-    <eClassifiers xsi:type="ecore:EClass" name="interface" abstract="true"/>
-    <eClassifiers xsi:type="ecore:EClass" name="implementer" abstract="true"/>
     <eClassifiers xsi:type="ecore:EClass" name="logical_eater" abstract="true"/>
     <eClassifiers xsi:type="ecore:EClass" name="physical_eater" abstract="true"/>
     <eClassifiers xsi:type="ecore:EClass" name="logical_feeder" abstract="true"/>
@@ -1412,13 +1378,13 @@
         <eStructuralFeatures xsi:type="ecore:EReference" name="index" upperBound="-1"
             eType="#//rvalues/system_int_rvalue" containment="true"/>
       </eClassifiers>
-      <eClassifiers xsi:type="ecore:EClass" name="physical_variable_expression" eSuperTypes="#//systemspecific/support #//rvalues/system_iterable #//systemspecific/node_variable_expression #//systemspecific/implementer">
+      <eClassifiers xsi:type="ecore:EClass" name="physical_variable_expression" eSuperTypes="#//systemspecific/support #//rvalues/system_iterable #//systemspecific/node_variable_expression">
         <eStructuralFeatures xsi:type="ecore:EReference" name="variable" lowerBound="1"
             eType="#//variables/system/physical"/>
         <eStructuralFeatures xsi:type="ecore:EReference" name="index" upperBound="-1"
             eType="#//rvalues/system_int_rvalue" containment="true"/>
       </eClassifiers>
-      <eClassifiers xsi:type="ecore:EClass" name="object_variable_expression" eSuperTypes="#//systemspecific/support #//systemspecific/linkable #//rvalues/system_iterable #//systemspecific/node_variable_expression #//systemspecific/interface #//systemspecific/implementer">
+      <eClassifiers xsi:type="ecore:EClass" name="object_variable_expression" eSuperTypes="#//systemspecific/support #//systemspecific/linkable #//rvalues/system_iterable #//systemspecific/node_variable_expression">
         <eStructuralFeatures xsi:type="ecore:EReference" name="variable" lowerBound="1"
             eType="#//variables/system/object"/>
         <eStructuralFeatures xsi:type="ecore:EReference" name="index" upperBound="-1"
