@@ -12,4 +12,34 @@ Chips2Cpp writes `bip_importable.hpp/.cpp`: the C++ bodies of the components' fu
 
 - `src/main.cpp` parses the file, walks it with `CodeGenListener`, and prepends the runtime header (`cppHeaderAutoInclude.hpp`) to the generated header.
 - `src/CodeGenListener.cpp` has one `translate*` function per construct (loops, ifs, assignments, contextual assignments, expressions). A statement with no translation is copied verbatim and reported as `unhandled:`.
-- `probe <expr>` becomes `chips_probe(instance, ticks, "<function>_l<line>c<col>", "file:line:col", "<expr text>", value)`, which appends `tick,value` to `<probe dir>/<function>_l<line>c<col>_<instance>.csv`. Probes are only allowed in the `init` and `then` sections of a function.
+- `probe(expr);` becomes `chips_probe(instance, ticks, "<function>_l<line>c<col>", "file:line:col", "<expr text>", value)`, which appends `tick,value` to `<probe dir>/<function>_l<line>c<col>_<instance>.csv`. Probes are only allowed in the `init` and `then` sections of a function.
+
+## Generated function interface
+
+TODO: the contract between the generated C++ and the BIP atoms produced by the ATL rules:
+
+- Function names: `init_<name>`, `then_<name>`, `defaults_<name>`, `<collective>`, `<collective>_root`.
+- Parameter suffixes: `_in` (parameters), `_inner` (inner state), `_ctx` (contextuals), `_out` (outputs), `_acc` / `_up` (collective accumulators).
+- Parameter order: parameters are sorted by name (`joinSortedByName`); the ATL rules must use the same order.
+- Extra parameters `chips_instance` and `chips_ticks`, added when a function contains `probe` or `fromfile`.
+- Accumulator structs (`Aggr<Fields>_t`) for collective operations.
+
+## Runtime header
+
+TODO: what `cppHeaderAutoInclude.hpp` provides:
+
+- `chips<T>` (`chips_int`, `chips_float`, `chips_bool`): shape, flat data, age, `stopFlag`, slicing.
+- `chips_any` and when the generator falls back to it.
+- `chips_diag`: source positions and error context (`chips_diag::at`, `function_scope`).
+- Built-in functions (`ones`, `zeros`, `range`, `imin`, `fsqrt`, ...).
+- Probe runtime and `fromfile` runtime.
+
+## `fromfile`
+
+TODO: how `fromfile` is translated:
+
+- Relative paths are resolved at compile time from the `.chips` file containing the statement (`fromFilePath`).
+- At the start of each `init_*` / `then_*` call, one line is read per distinct (file, mode) of the section (`translateFromFileReads`), and every `fromfile` of the section uses it.
+- One reading state per instance and section (`chips_fromfile_stream`), protected by a mutex only during lookup.
+- The `ONCE`, `LOOP` and `TIMED` behaviours in `chips_fromfile_next_line`.
+- Parsing a line into a `chips<T>` (`chips_fromfile_value`, nested quoted arrays).

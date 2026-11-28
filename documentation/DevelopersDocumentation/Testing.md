@@ -1,4 +1,4 @@
-## Testing and debugging
+# Testing and debugging
 
 Since the compiler is broken down into several different programs, each stage can be run and inspected alone: stop early with a flag, or start from an intermediate file.
 

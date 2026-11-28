@@ -31,4 +31,4 @@ A `.chips` file runs the whole chain: the main column builds the BIP model, and 
 | `--cpp-only` | `bip_importable.cpp / .hpp` |
 | `--no-run` | system executable |
 
-IMPORTANT: Note that the BIP compiler used is a forked version of the original BIP compiler. Its frontend package was modified so the bipc program accept BIP xmi serialized models. The original compiler is able to produce such artifacts, but not to read an interpret them.
+IMPORTANT: Note that the BIP compiler used is a forked version of the original BIP compiler. Its frontend package was modified so that bipc accepts XMI-serialized BIP models. The original compiler can produce such files, but cannot read and interpret them.

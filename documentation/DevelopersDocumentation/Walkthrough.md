@@ -11,4 +11,10 @@ A new statement touches up to six places, in the following order. Skip a step on
 5. **ATL** — add or extend the rule in `chips2bip.atl` that maps it to BIP.
 6. **C++ generation** — add a `translate<Label>` branch in `CodeGenListener::translateStatementBody`; until then the statement is copied verbatim and reported as `unhandled:`.
 
+## Constructs handled only by Chips2Cpp
+
+TODO: some statements, such as `fromfile`, only exist in `Chips.g4` and Chips2Cpp, and have no counterpart in the parser's AST, the metamodel or the ATL rules. Explain what chipsparser does with such a statement (ignored, rejected, type-checked?), whether this is intended, and when a new construct may skip steps 2 to 5.
+
+## Checking the result
+
 Check it end to end with `chipsc test.chips --chips-xmi`, then `--bip`, then a full run. Little reminder, you can use the ```probe``` statement inside function definitions of a Chips model to print the value of expressions in CSV files (one per probe statement and instance).

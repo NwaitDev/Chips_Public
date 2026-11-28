@@ -10,13 +10,13 @@ These are pretty common reminders, but I guess it's important to write them down
 
 ## Contribution Policy
 
-I will write here two sub-sections according to whether I am still doing my PhD thesis (which should end in october 2027, hopefuly) or not.
+I will write here two sub-sections according to whether I am still doing my PhD thesis (which should end in october 2027, hopefully) or not.
 
 ### Before October 2027
 
-Anyone can pull and fork any branch of the repository, but I will only accept as contributors the people with who the scientific interest of a contribution to the language has been validated with my supervisors and I. Until the time I write this, only students working with us during one of their Master 2 degree project or internship have been integrated to the Github contributors.
+Anyone can pull and fork any branch of the repository, but I will only accept as contributors the people with whom the scientific interest of a contribution to the language has been validated with my supervisors and I. Until the time I write this, only students working with us during one of their Master 2 degree project or internship have been integrated to the Github contributors.
 
-If you already developped your own fork of the repository and believe it could be useful to integrate your work to the official Chips language, get in touch with me!
+If you already developed your own fork of the repository and believe it could be useful to integrate your work to the official Chips language, get in touch with me!
 
 ### After October 2027
 
