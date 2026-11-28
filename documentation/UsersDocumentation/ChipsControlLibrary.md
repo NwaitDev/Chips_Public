@@ -1,3 +1,0 @@
-# Chips control library
-
-TODO
