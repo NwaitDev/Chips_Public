@@ -1,17 +1,55 @@
 # 2. Thinking in ticks
 
-TODO: what a tick is, explained informally with the integral example from chapter 1.
+The synchronous paradigma exists thank to something called the *synchronous hypothesis*. It implies that for a given system, we assume its computation time is equal to zero. It is, of course, a very strong hypothesis that doesn't hold when modeling systems which overall dynamics are as fast as their inner dynamics. But for simulating electronic circuits, for example, it is good enough, and simplifies a lot the design of the systems.
+
+Though, not everything can be simplified like this, even within this framework. For example, see the following Chips model:
+```c
+logical Incrementer(int x = 0)
+init {} then {}
+->out(x+1)
+
+logical Buffer(int x)
+init {} then {}
+->out(x)
+
+system{
+    Incrementer incr;
+    Buffer buff;
+    incr.x(buff.out);
+    buff.x(incr.out);
+    // cannot directly plug 
+    // incr.x(incr.out);
+    // it is not forbidden by the Chips semantics,
+    // it is simply not compatible with the current compiler version.
+    // feasible with some ATL transformation optimization.
+}
+```
+
+In this example, it is clear that the input value of the `incr` block increases over the course of the system execution. But if the time taken by each component to compute its output is zero, then the value of the `incr.x` is the same *all the time*, *i.e.* at t=0. So, we introduce the concept of **tick**. It represents the sequentiality of the operations. Then, at t=0,  `incr.x` = 0, at t=1,  `incr.x` = 1, at t=2,  `incr.x` = 2, and so on.  
 
 ## `init` and `then`
 
-TODO: `init` runs once and its declarations are the inner state; declarations in `then` only live for one tick. Example showing the difference.
+Each Chips functional block has its own inner clock, counting ticks for itself. When declaring a functional block, the `init` section of the block is ran, and each variable declared in that section (excluding variables declared inside the body of *if/if else/loop* statements) is considered being a *state variable* of the functional block. These variables also exist in the scope of the `then` section and the output expressions of the block so they can be used/updated there too.
+Variables declared in any other scope are restrained to that scope. This holds for variables declared inside the body of *if/if else/loop* statements and `then` sections. **Input parameters and output expressions** are considered being part of the `then` section. Be careful, each variable declared in a `then` section therefore exists only for 1 tick duration.
 
-## Freshness
+```c
+logical ManyVarFct(int a)
+init {
+    int input_accu = 0;
+    float state_var = 0.75;
+} then {
+    input_accu = input_accu + a;
+    float tick_scoped = 0.75;
+    tick_scoped = tick_scoped - 0.25;
+    state_var = state_var + tick_scoped;
+} 
+-> inputaccu(input_accu) // depends on the `a` dataflow
+-> tickscoped(tick_scoped) // always equal to 0.5 
+-> statevar(state_var) // equals 0.75 + 0.5 * number of ticks
+```
 
-TODO: what a fresh value is, `isFresh`, and an example where an input is not updated every tick.
+## `system'
 
-## Stopping a dataflow
-
-TODO: what `stop` means and how it propagates through expressions.
+In the system section, time *doesn't exist*. Think of it as an architectural plan of the functional blocks. The fact you have access to procedural-like syntax only serves to ease the description of a large number of components. Therefore, int, float and bool variables declared in the system section do not exist anymore in the model once it is compiled. When an expression is used as input for a functional block, Chips semantics interprets this as a dataflow constantly equal to the valuation of the expression.
 
 See also: [Execution model](../reference/execution-model.md).
