@@ -1,0 +1,30 @@
+logical Counter()
+init {
+    int c = 0;
+} then {
+    c = c+1;
+} -> out(c)
+
+logical Integer32ToBoolArray(int number)
+init{}
+then{
+    bool[32] arr;
+    int temp = number;
+    for i in range(32) {
+        arr[i] = 1 == (temp%2);
+        temp = temp / 2;
+    }
+}->array(arr)
+
+logical Printer(bool[32] data)
+init {} 
+then { probe(data); }
+
+system {
+    Counter counter;
+    Integer32ToBoolArray converter;
+    Printer printer;
+
+    converter.number(counter.out);
+    printer.data(converter.array);
+}
