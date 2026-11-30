@@ -1989,18 +1989,7 @@ lazy rule MakeBufferPetriNet {
 	to pn : bip!PetriNet(
 		states <- Sequence{rcv_state, snd_state},
 		initStates <- Sequence{rcv_state},
-		transitions <- Sequence{t_snd_to_rcv, t_rcv_to_snd},
-		initialActions<-Sequence{
-			thisModule.MakeAssignment(
-				thisModule.MakeDirectDataDeclarationReferenceExpression(
-					aidd
-				),
-				thisModule.MakeTypeConverterNativeToChips(
-					type.typenameToDefaultDirectExpression(),
-					type
-				)
-			)
-		}
+		transitions <- Sequence{t_snd_to_rcv, t_rcv_to_snd}
 	),
 
 	t_rcv_to_snd : bip!Transition(
