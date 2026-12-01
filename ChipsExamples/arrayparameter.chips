@@ -21,13 +21,13 @@ init{}
 then{
     int[3] rv;
     for i in range(3){
-        rv[i] = (int)(randin01()*100.);
+        rv[i] = (int)(random()*100.);
     }
 }->out(rv)
 
 logical SliceAssignment(int[3] three_values)
 init{
-    int[4][3] twelveSpots;
+    int[4][3] twelveSpots = range(4,3);
     int rank = 0;
 } then {
     twelveSpots[rank] = three_values;

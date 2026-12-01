@@ -21,13 +21,9 @@ When declaring an array in Chips, its values are, by default:
 The shape of a scalar is `{1}`. When assigning data to variables, both sides of the assignment must have the same shape.
 In the context of a functional block output, the output takes the shape of its expression. Arrays can be assigned slice by slice as shown in the `SliceAssignment` functional block example below.
 
-## Loops
-
-Chips doesn't define conditional loops (`while` loops) in order to always be able to bound the size or the execution time of a model. However, that doesn't mean we cannot iterate over arrays! To do so, Chips provides the `for <iterator> in <array>` statement. The iterator has the shape of the elements contained in the array. So, if the array is `[[1,2],[4,5],[7,8]]`, then the iterator successive values will be `[1,2]`, `[4,5]` and `[7,8]`.
-
 ## Building arrays
 
-To make it easier to build arrays, Chips provides the functions `ones(int)`, `zeros(int)` and `range(int)`. They all output 1D arrays of *integers* of the size passed as parameter.
+To make it easier to build arrays, Chips provides the functions `ones(int)`, `zeros(int)` and `range(int)`. They all output n-dimensions arrays of *integers* of the size passed as parameter (the number of dimensions is equal to the number of parameters written).
 
 ```c
 logical Counter()

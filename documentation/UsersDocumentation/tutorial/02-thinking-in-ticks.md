@@ -52,4 +52,43 @@ init {
 
 In the system section, time *doesn't exist*. Think of it as an architectural plan of the functional blocks. The fact you have access to procedural-like syntax only serves to ease the description of a large number of components. Therefore, int, float and bool variables declared in the system section do not exist anymore in the model once it is compiled. When an expression is used as input for a functional block, Chips semantics interprets this as a dataflow constantly equal to the valuation of the expression.
 
+## deadlocks and initial values
+
+There exist two conditions under which a Chips model execution can stop:
+- the execution is externally terminated (SIGTERM signal sent to the running executable) or
+- the system reaches a deadlock.
+
+The first condition is met when you use the ctrl+c command in your terminal. The second, however, is a parameter of how the system is designed and what the `--max-ticks` option specified when compiling.
+When this option is left unspecified, each functional block will simulate at most a thousand ticks.
+By default, each functional block is configured to wait for all of its inputs before doing any computation. So a system comprising a single functional block will never compute anything *unless* all of its input parameters are initialized by its definition. In such case, the component will run its process *once*, then wait for new inputs.
+
+The following model shows an example of 2 similar subsystem. One running with an initial value for one of its components, 
+
+```c
+logical Uninitialized(int data)
+init{}then{
+    probe(data);
+}->out(data)
+
+logical Initialized(int data = 0)
+init{}then{
+    probe(data);
+}->out(data)
+
+system{
+    Uninitialized u;
+    Initialized i;
+
+    i.data(u.out);
+    u.data(i.out);
+
+    Uninitialized u2;
+    Uninitialized u3;
+
+    u2.data(u3.out);
+    u3.data(u2.out);
+
+}
+```
+
 See also: [Execution model](../reference/execution-model.md).
