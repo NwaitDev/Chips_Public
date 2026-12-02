@@ -4,7 +4,7 @@ init {
     int message;
     int ticks = 0;
 } then {
-    has_message = fromfile("blabla.csv","ONCE");
+    has_message = fromfile("misc/broadcast.input.csv","ONCE");
     if(ticks==3){
         message = 42;
     }else{
@@ -53,7 +53,7 @@ system {
     Receivers r;
 
     r.data(s.communication);
-}
+
     // int nb_computers = 5;
     // int nb_receivers = nb_computers - 1;
     // Computers [nb_computers] cpt;
@@ -77,3 +77,4 @@ system {
     //     receivers[i].data((broadcast) sender.communication);
     // }
     // link sender to cpt[nb_computers - 1];
+}

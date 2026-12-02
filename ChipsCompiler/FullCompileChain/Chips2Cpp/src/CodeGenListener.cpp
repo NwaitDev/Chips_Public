@@ -573,19 +573,20 @@ void CodeGenListener::rejectProbes(antlr4::tree::ParseTree *node)
         rejectProbes(child);
 }
 
-bool CodeGenListener::containsProbe(antlr4::tree::ParseTree *node)
+bool CodeGenListener::containsSimulationOnlyStatements(antlr4::tree::ParseTree *node)
 {
-    if (dynamic_cast<ChipsParser::StatementProbeContext *>(node))
+    if (dynamic_cast<ChipsParser::StatementProbeContext *>(node) ||
+        dynamic_cast<ChipsParser::StatementFromFileContext *>(node))
         return true;
     for (auto *child : node->children)
-        if (containsProbe(child))
+        if (containsSimulationOnlyStatements(child))
             return true;
     return false;
 }
 
 std::string CodeGenListener::probeParams(antlr4::tree::ParseTree *defCtx)
 {
-    return containsProbe(defCtx) ? "[[maybe_unused]] const std::string &chips_instance, [[maybe_unused]] int chips_ticks" : "";
+    return containsSimulationOnlyStatements(defCtx) ? "[[maybe_unused]] const std::string &chips_instance, [[maybe_unused]] int chips_ticks" : "";
 }
 
 void CodeGenListener::collectFromFiles(antlr4::tree::ParseTree *node, std::vector<ChipsParser::StatementFromFileContext *> &out)
