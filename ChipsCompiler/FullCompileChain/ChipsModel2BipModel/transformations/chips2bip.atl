@@ -1507,9 +1507,10 @@ helper context chips!collective_statement def : collective_uses_contextuals() : 
 helper context Sequence(chips!collective_statement) def : collective_uses_contextuals() : Sequence(TupleType(type:String, name:String)) =
 	self->collect(stt | stt->collective_uses_contextuals()->asSequence())->asSequence();
 
+helper context chips!function_definition def : usesSimulationOnlyStatements() : Boolean =
+	chips!"chips::statements::primitive::probe".allInstances()->exists(p | p.isContainedIn(self))
+	or chips!"chips::statements::primitive::fromfile".allInstances()->exists(f | f.isContainedIn(self));
 
-helper context chips!function_definition def : usesProbe() : Boolean =
-	chips!"chips::statements::primitive::probe".allInstances()->exists(p | p.isContainedIn(self));
 
 helper def : instanceLabel(name : String, index : Integer, dims : Sequence(Integer)) : String =
 	if dims->isEmpty() then
@@ -2648,9 +2649,9 @@ unique lazy rule MakeCoreAtomType {
 		ticks_aidd : bip!AtomInternalDataDeclaration = thisModule.MakeTicksDataDeclaration(chipsfunction);
 		max_ticks_prototype : bip!FunctionCallPrototype = thisModule.MakeNativeFunctionCallPrototype('chips_max_ticks', 'int');
 
-		uses_probe : Boolean = chipsfunction.usesProbe();
-		probe_ppdecls : Sequence(TupleType(t:String, n:String)) =
-			if uses_probe then
+		uses_simulation_only_stts : Boolean = chipsfunction.usesSimulationOnlyStatements();
+		simulation_only_ppdecls : Sequence(TupleType(t:String, n:String)) =
+			if uses_simulation_only_stts then
 				Sequence{Tuple{t = 'const:string', n = 'chips_instance'}, Tuple{t = 'native:int', n = 'chips_ticks'}}
 			else
 				Sequence{}
@@ -2767,7 +2768,7 @@ unique lazy rule MakeCoreAtomType {
         exportedPortDeclarations <- io_to_export->union(ctx_to_export),
         exportPortDeclarations <- io_to_export->union(ctx_to_export),
 		dataParameterDeclarations <- Sequence{starts}
-			->union(if uses_probe then Sequence{thisModule.MakeProbeInstanceParameterDeclaration(chipsfunction)} else Sequence{} endif),
+			->union(if uses_simulation_only_stts then Sequence{thisModule.MakeProbeInstanceParameterDeclaration(chipsfunction)} else Sequence{} endif),
         internalPortDeclarations <- all_aipdecl,
         externalPortDeclarations <- Sequence{},
         behavior <- pn,
@@ -2801,7 +2802,7 @@ unique lazy rule MakeCoreAtomType {
 							n=datum.first.name
 						}
 					)
-					->union(probe_ppdecls),
+					->union(simulation_only_ppdecls),
 				'void'
 			),
 			ticks_aidd,
@@ -2872,7 +2873,7 @@ unique lazy rule MakeCoreAtomType {
 									n=datum.first.name
 								}
 							)
-							->union(probe_ppdecls),
+							->union(simulation_only_ppdecls),
 						'void'
 					)
 				)
@@ -2966,7 +2967,7 @@ unique lazy rule MakeCoreAtomType {
 
 
 helper def : probeArguments(chipsfunction : chips!function_definition, ticks : bip!AtomInternalDataDeclaration) : Sequence(OclAny) =
-	if chipsfunction.usesProbe() then
+	if chipsfunction.usesSimulationOnlyStatements() then
 		Sequence{
 			thisModule.MakeDirectDataDeclarationReferenceExpression(thisModule.MakeProbeInstanceParameterDeclaration(chipsfunction)),
 			thisModule.MakeDirectDataDeclarationReferenceExpression(ticks)
@@ -5083,7 +5084,7 @@ unique lazy rule MakeFunctionalBlockCompoundType {
 		name <- chipsfunction.name+'_compoundtype',
 		dataParameterDeclarations <- Sequence{only_parameter}
 			->union(
-				if chipsfunction.usesProbe() then
+				if chipsfunction.usesSimulationOnlyStatements() then
 					Sequence{thisModule.MakeFunctionComponentDataParameterDeclaration('instance', 'string', chipsfunction)}
 				else
 					Sequence{}
@@ -5147,7 +5148,7 @@ unique lazy rule MakeCoreComponentDeclaration {
 		type <- thisModule.MakeCoreAtomType(chipsfunction),
 		parameters <- Sequence{starts_valued_expression}
 			->union(
-				if chipsfunction.usesProbe() then
+				if chipsfunction.usesSimulationOnlyStatements() then
 					Sequence{
 						thisModule.MakeDirectDataDeclarationReferenceExpression(
 							thisModule.MakeFunctionComponentDataParameterDeclaration('instance', 'string', chipsfunction)
@@ -8783,7 +8784,7 @@ helper def: updatefblockswith(fdecl:OclAny, memory:TupleType(
 							fdecl."def",
 							Sequence{thisModule.MakeDirectBooleanExpression(fdecl."def".allParametersHaveDefaults)}
 								->union(
-									if fdecl."def".usesProbe() then
+									if fdecl."def".usesSimulationOnlyStatements() then
 										Sequence{thisModule.MakeDirectStringExpression(thisModule.instanceLabel(fdecl.variable.name, i, dims))}
 									else
 										Sequence{}
@@ -8806,7 +8807,7 @@ helper def: updatefblockswith(fdecl:OclAny, memory:TupleType(
 						fdecl."def",
 						Sequence{thisModule.MakeDirectBooleanExpression(fdecl."def".allParametersHaveDefaults)}
 							->union(
-								if fdecl."def".usesProbe() then
+								if fdecl."def".usesSimulationOnlyStatements() then
 									Sequence{thisModule.MakeDirectStringExpression(fdecl.variable.name)}
 								else
 									Sequence{}

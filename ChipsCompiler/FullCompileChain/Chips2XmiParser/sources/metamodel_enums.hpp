@@ -70,7 +70,8 @@ namespace chips{
         PLUGGING, // identifier.identifier(identifier.identifier)
         FEEDING, // identifier.identifier(expression | identifier.identifier)
         LINKING, // link identifier to identifier
-        PROBE // probe(expr) // printing to a csv file the value of the expression in parameter
+        PROBE, // probe(expr) // printing to a csv file the value of the expression in parameter
+        FROMFILE // var = fromfile("pathto.csv","ONCE"|"TIMED"|"LOOP")
     };
 
     /**

@@ -156,6 +156,7 @@ namespace chips
     template<statement_env env>
     class statement_fillable;
     class probe_statement;
+    class fromfile_statement;
 
 
     struct chips_ast2xmi_visitor;  
