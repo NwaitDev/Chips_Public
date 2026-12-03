@@ -597,6 +597,31 @@ lazy rule MakeNotExpression {
         )
 }
 
+
+lazy rule MakeAbsentChips{
+	from 
+		type:String
+	
+	using {
+		proto : OclAny = thisModule.MakeFunctionCallPrototypeWithReturnOnBipNativeParameters(
+			'create_absent_chips_'+type,
+			Sequence{},
+			type
+		);
+		error : String = 
+			if proto.oclIsUndefined() 
+			then 'ATL transformation error'.debug('Couldn\'t instantiate prototype of function call create_absent_chips_'+type)
+			else 'no error'
+			endif;
+	}
+
+	to 
+		e : bip!FunctionCallExpression (
+            functionName <- 'create_absent_chips_'+type,
+            parameters <- Sequence{}
+        )
+}
+
 -- ============================================================================
 -- Generic dispatcher for expressions in the accumulators of collective fcts
 --  * stop_kw and input_kw never occur in those rvalues, nor do the contextual
@@ -5975,10 +6000,7 @@ unique lazy rule MakeCollectiveIOPlaceholderType{
 		initialActions <- Sequence{
 			thisModule.MakeAssignment(
 				thisModule.MakeDirectDataDeclarationReferenceExpression(aidd),
-				thisModule.MakeTypeConverterNativeToChips(
-					io_type.typenameToDefaultDirectExpression(),
-					io_type
-				)
+				thisModule.MakeAbsentChips(io_type)
 			)
 		}
 	),

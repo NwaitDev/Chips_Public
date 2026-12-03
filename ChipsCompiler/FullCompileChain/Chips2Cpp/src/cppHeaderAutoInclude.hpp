@@ -181,8 +181,11 @@ public:
     const std::vector<int> &shape() const noexcept { return shape_; }
     const std::vector<T> &data() const noexcept { return data_; }
     std::vector<T> &data() noexcept { return data_; }
+    bool absent_{false};
 
-    int age() const noexcept { return age_; }
+    bool absent() const noexcept { return absent_; }
+
+    int age() const noexcept { return ((stopFlag || absent_) && age_ == 0) ? 1 : age_; }
 
     void tick() noexcept { ++age_; }
 
@@ -193,7 +196,7 @@ public:
     chips<bool> is_fresh() const
     {
         std::vector<int> fresh_shape{1};
-        std::vector<bool> freshdata_{age_ == 0};
+        std::vector<bool> freshdata_{age() == 0};
         return chips<bool>(std::move(fresh_shape), std::move(freshdata_));
     }
 
@@ -209,6 +212,13 @@ public:
             dimensions_ = rhs.dimensions_;
             shape_ = rhs.shape_;
         }
+        else if (rhs.absent_ && !shape_.empty() && shape_ != rhs.shape_)
+        {
+            std::fill(data_.begin(), data_.end(), T{});
+            absent_ = true;
+            stopFlag = false;
+            return *this;
+        }
         else if (shape_ != rhs.shape_)
         {
             chips_diag::shape_mismatch("chips::operator=", shape_, rhs.shape_);
@@ -216,6 +226,7 @@ public:
 
         data_ = rhs.data_;
         stopFlag = rhs.stopFlag;
+        absent_ = rhs.absent_;
 
         age_ = 0;
 
@@ -240,6 +251,8 @@ public:
 
         data_.clear();
         data_.push_back(static_cast<T>(scalar));
+        stopFlag = false;
+        absent_ = false;
         age_ = 0;
         return *this;
     }
@@ -254,8 +267,7 @@ public:
           shape_{1},
           data_{static_cast<T>(scalar)},
           age_(0)
-    {
-    }
+    {}
 
     /*--------------------------  numeric cast  --------------------------*/
 
@@ -272,6 +284,7 @@ public:
         for (const U &v : other.data())
             data_.push_back(static_cast<T>(v));
         stopFlag = other.stopFlag;
+        absent_ = other.absent();
     }
 
     chips<T> to_chips() const { return *this; }
@@ -282,16 +295,21 @@ public:
         shape_ = rhs.shape_;
         data_ = rhs.data_;
         stopFlag = rhs.stopFlag;
+        absent_ = rhs.absent_;
         age_ = 0;
     }
 
     /*--------------------------  element access  --------------------------*/
     T &operator()(const std::vector<int> &indices)
     {
+        if (absent_)
+            return data_.at(0);
         return data_.at(linear_index(indices));
     }
     T operator()(const std::vector<int> &indices) const
     {
+        if (absent_)
+            return T{};
         return data_.at(linear_index(indices));
     }
 
@@ -346,6 +364,8 @@ private:
         }
 
         operator chips<T>() const {
+            if (parent_->absent_)
+                return *parent_;
             if (fixed_.size() > static_cast<std::size_t>(parent_->dimensions_))
                 throw std::out_of_range("Too many coordinates");
             std::vector<int> full_idx = fixed_;
@@ -386,6 +406,13 @@ private:
             std::size_t sub_len = 1;
             for (std::size_t d = fixed_.size(); d < static_cast<std::size_t>(parent_->dimensions_); ++d)
                 sub_len *= static_cast<std::size_t>(parent_->shape_[d]);
+            if (value.absent() && value.data().size() != sub_len)
+            {
+                std::fill(parent_->data_.begin() + static_cast<std::ptrdiff_t>(start),
+                          parent_->data_.begin() + static_cast<std::ptrdiff_t>(start + sub_len), T{});
+                parent_->age_ = 0;
+                return *this;
+            }
             if (value.data().size() != sub_len)
                 chips_diag::error("slice assignment : shape mismatch, " + std::to_string(sub_len) +
                                   " element(s) expected, " + std::to_string(value.data().size()) + " given");
@@ -455,6 +482,8 @@ public:
     }
 
     chips<T> operator[](const chips<int>& coord) const {
+        if (absent_)
+            return *this;
         std::vector<int> idx{ static_cast<int>(coord.data()[0]) };
         idx.resize(dimensions_, 0);
         std::size_t start = linear_index(idx);
@@ -714,6 +743,16 @@ private:
     operator>=(const chips<U> &lhs, const chips<U> &rhs);
 };
 
+template <typename T>
+chips<T> chips_conform(const chips<T> &c, const chips<T> &other)
+{
+    if (!c.absent() || other.absent() || c.shape() == other.shape())
+        return c;
+    chips<T> res(other.shape());
+    std::fill(res.data().begin(), res.data().end(), T{});
+    return res;
+}
+
 /*=====================================================================
  *  Implementation of friend operators
  *=====================================================================*/
@@ -723,14 +762,17 @@ template <typename U>
 std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double>), chips<U>>
 operator+(const chips<U> &lhs, const chips<U> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator+", lhs.shape(), rhs.shape());
-    chips<U> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator+", l.shape(), r.shape());
+    chips<U> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        std::plus<U>());
     }
@@ -741,14 +783,17 @@ template <typename U>
 std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double>), chips<U>>
 operator-(const chips<U> &lhs, const chips<U> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator-", lhs.shape(), rhs.shape());
-    chips<U> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator-", l.shape(), r.shape());
+    chips<U> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        std::minus<U>());
     }
@@ -759,14 +804,17 @@ template <typename U>
 std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double>), chips<U>>
 operator*(const chips<U> &lhs, const chips<U> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator*", lhs.shape(), rhs.shape());
-    chips<U> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator*", l.shape(), r.shape());
+    chips<U> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        std::multiplies<U>());
     }
@@ -777,14 +825,17 @@ template <typename U>
 std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double>), chips<U>>
 operator/(const chips<U> &lhs, const chips<U> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator/", lhs.shape(), rhs.shape());
-    chips<U> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator/", l.shape(), r.shape());
+    chips<U> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        [](U a, U b)
                        {
@@ -799,14 +850,17 @@ operator/(const chips<U> &lhs, const chips<U> &rhs)
 /*-----------------------  modulo (int only)  ---------------------*/
 inline chips<int> operator%(const chips<int> &lhs, const chips<int> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator%", lhs.shape(), rhs.shape());
-    chips<int> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<int> l = chips_conform(lhs, rhs);
+    const chips<int> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator%", l.shape(), r.shape());
+    chips<int> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        [](int a, int b)
                        {
@@ -823,14 +877,17 @@ template <typename U>
 std::enable_if_t<std::is_same_v<U, bool>, chips<bool>>
 operator&&(const chips<U> &lhs, const chips<U> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator&&", lhs.shape(), rhs.shape());
-    chips<bool> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator&&", l.shape(), r.shape());
+    chips<bool> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        std::logical_and<bool>());
     }
@@ -841,14 +898,17 @@ template <typename U>
 std::enable_if_t<std::is_same_v<U, bool>, chips<bool>>
 operator||(const chips<U> &lhs, const chips<U> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator||", lhs.shape(), rhs.shape());
-    chips<bool> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator||", l.shape(), r.shape());
+    chips<bool> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        std::logical_or<bool>());
     }
@@ -859,14 +919,17 @@ template <typename U>
 std::enable_if_t<std::is_same_v<U, bool>, chips<bool>>
 operator^(const chips<U> &lhs, const chips<U> &rhs) // exclusive‑or
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator^", lhs.shape(), rhs.shape());
-    chips<bool> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator^", l.shape(), r.shape());
+    chips<bool> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        std::bit_xor<bool>());
     }
@@ -878,14 +941,17 @@ template <typename U>
 std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double>), chips<bool>>
 operator==(const chips<U> &lhs, const chips<U> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator==", lhs.shape(), rhs.shape());
-    chips<bool> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator==", l.shape(), r.shape());
+    chips<bool> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        std::equal_to<U>());
     }
@@ -896,14 +962,17 @@ template <typename U>
 std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double>), chips<bool>>
 operator!=(const chips<U> &lhs, const chips<U> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator!=", lhs.shape(), rhs.shape());
-    chips<bool> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator!=", l.shape(), r.shape());
+    chips<bool> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        std::not_equal_to<U>());
     }
@@ -914,14 +983,17 @@ template <typename U>
 std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double>), chips<bool>>
 operator<(const chips<U> &lhs, const chips<U> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator<", lhs.shape(), rhs.shape());
-    chips<bool> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator<", l.shape(), r.shape());
+    chips<bool> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        std::less<U>());
     }
@@ -932,14 +1004,17 @@ template <typename U>
 std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double>), chips<bool>>
 operator<=(const chips<U> &lhs, const chips<U> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator<=", lhs.shape(), rhs.shape());
-    chips<bool> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator<=", l.shape(), r.shape());
+    chips<bool> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        std::less_equal<U>());
     }
@@ -950,14 +1025,17 @@ template <typename U>
 std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double>), chips<bool>>
 operator>(const chips<U> &lhs, const chips<U> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator>", lhs.shape(), rhs.shape());
-    chips<bool> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator>", l.shape(), r.shape());
+    chips<bool> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        std::greater<U>());
     }
@@ -968,14 +1046,17 @@ template <typename U>
 std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double>), chips<bool>>
 operator>=(const chips<U> &lhs, const chips<U> &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("operator>=", lhs.shape(), rhs.shape());
-    chips<bool> res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips<U> l = chips_conform(lhs, rhs);
+    const chips<U> r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("operator>=", l.shape(), r.shape());
+    chips<bool> res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        std::greater_equal<U>());
     }
@@ -987,6 +1068,18 @@ operator>=(const chips<U> &lhs, const chips<U> &rhs)
 using chips_int = chips<int>;
 using chips_bool = chips<bool>;
 using chips_float = chips<double>; // float name used to match the BIP compiler namings
+
+template <typename T>
+chips<T> chips_absent()
+{
+    chips<T> c(std::vector<int>{1}, std::vector<T>{T{}});
+    c.absent_ = true;
+    return c;
+}
+
+inline chips_int create_absent_chips_int() { return chips_absent<int>(); }
+inline chips_float create_absent_chips_float() { return chips_absent<double>(); }
+inline chips_bool create_absent_chips_bool() { return chips_absent<bool>(); }
 
 
 
@@ -1123,14 +1216,17 @@ typename chips<T>::slice_proxy &chips<T>::slice_proxy::operator=(const chips_any
 
 inline chips_int imin(const chips_int &lhs, const chips_int &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("imin", lhs.shape(), rhs.shape());
-    chips_int res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips_int l = chips_conform(lhs, rhs);
+    const chips_int r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("imin", l.shape(), r.shape());
+    chips_int res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        [](int a, int b) { return std::min(a, b); });
     }
@@ -1139,14 +1235,17 @@ inline chips_int imin(const chips_int &lhs, const chips_int &rhs)
 
 inline chips_int imax(const chips_int &lhs, const chips_int &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("imax", lhs.shape(), rhs.shape());
-    chips_int res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips_int l = chips_conform(lhs, rhs);
+    const chips_int r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("imax", l.shape(), r.shape());
+    chips_int res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        [](int a, int b) { return std::max(a, b); });
     }
@@ -1155,14 +1254,17 @@ inline chips_int imax(const chips_int &lhs, const chips_int &rhs)
 
 inline chips_float fmin(const chips_float &lhs, const chips_float &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("fmin", lhs.shape(), rhs.shape());
-    chips_float res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips_float l = chips_conform(lhs, rhs);
+    const chips_float r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("fmin", l.shape(), r.shape());
+    chips_float res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        [](double a, double b) { return std::min(a, b); });
     }
@@ -1171,14 +1273,17 @@ inline chips_float fmin(const chips_float &lhs, const chips_float &rhs)
 
 inline chips_float fmax(const chips_float &lhs, const chips_float &rhs)
 {
-    if (lhs.shape() != rhs.shape())
-        chips_diag::shape_mismatch("fmax", lhs.shape(), rhs.shape());
-    chips_float res(lhs.shape());
-    res.stopFlag = lhs.stopFlag || rhs.stopFlag;
+    const chips_float l = chips_conform(lhs, rhs);
+    const chips_float r = chips_conform(rhs, lhs);
+    if (l.shape() != r.shape())
+        chips_diag::shape_mismatch("fmax", l.shape(), r.shape());
+    chips_float res(l.shape());
+    res.stopFlag = l.stopFlag || r.stopFlag;
+    res.absent_ = l.absent() && r.absent();
     if (!res.stopFlag)
     {
-        std::transform(lhs.data().begin(), lhs.data().end(),
-                       rhs.data().begin(),
+        std::transform(l.data().begin(), l.data().end(),
+                       r.data().begin(),
                        res.data().begin(),
                        [](double a, double b) { return std::max(a, b); });
     }
