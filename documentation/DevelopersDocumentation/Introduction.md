@@ -4,6 +4,7 @@ Hi fellow human! Anna here, I hope you like Chips so far! If you opened this doc
 In the first case, There is nothing I can do for you. In the second case, you are in the right place! Enjoy reading.
 
 Before diving into the details on how to contribute, I need to make the context of this language clear. This way, you can understand why the contribution process is described as it is.
+
 ## Index
 
 - [Compiler Architecture Description](./ArchitectureDiagram.md)
