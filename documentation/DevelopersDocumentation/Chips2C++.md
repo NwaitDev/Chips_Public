@@ -6,9 +6,9 @@ Chips2Cpp writes `bip_importable.hpp/.cpp`: the C++ bodies of the components' fu
 | --- | --- | --- |
 | `input` | Chips file (the merged file when `--include` is used) | — |
 | `-o` / `-oh` | Generated source / header | `bip_importable.cpp` / same name `.hpp` |
-| `-max-ticks` | THEN cycles after which each core component stops | 1000 |
-| `-probe-dir` | Folder where `probe` statements write one CSV per statement and instance | `<input>.probes` |
-| `-source-map` | `<first line>\t<path>` per merged file, for error and probe locations | — |
+| `--max-ticks` | THEN cycles after which each core component stops | 1000 |
+| `--probe-dir` | Folder where `probe` statements write one CSV per statement and instance | `<input>.probes` |
+| `--source-map` | `<first line>\t<path>` per merged file, for error and probe locations | — |
 
 - `src/main.cpp` parses the file, walks it with `CodeGenListener`, and prepends the runtime header (`cppHeaderAutoInclude.hpp`) to the generated header.
 - `src/CodeGenListener.cpp` has one `translate*` function per construct (loops, ifs, assignments, contextual assignments, expressions). A statement with no translation is copied verbatim and reported as `unhandled:`.
