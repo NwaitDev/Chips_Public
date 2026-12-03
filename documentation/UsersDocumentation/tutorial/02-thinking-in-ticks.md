@@ -62,7 +62,7 @@ The first condition is met when you use the ctrl+c command in your terminal. The
 When this option is left unspecified, each functional block will simulate at most a thousand ticks.
 By default, each functional block is configured to wait for all of its inputs before doing any computation. So a system comprising a single functional block will never compute anything *unless* all of its input parameters are initialized by its definition. In such case, the component will run its process *once*, then wait for new inputs.
 
-The following model shows an example of 2 similar subsystem. One running with an initial value for one of its components, 
+The following model shows an example of 2 similar subsystem. One running with an initial value for one of its components, and one running without any initial value.
 
 ```c
 logical Uninitialized(int data)
@@ -90,5 +90,9 @@ system{
 
 }
 ```
+
+When simulating the execution of such model, only the sub-system composed of `u` and `i` should act because the presence of an initial value starts the whole chain reaction between the two components. Components `u2` and `u3` stand still as they both wait for an input before computing anything.
+This is why, when compiling and running this system, only `u` and `i` have a column generated in the `.table.csv` file produced by the execution.
+
 
 See also: [Execution model](../reference/execution-model.md).
