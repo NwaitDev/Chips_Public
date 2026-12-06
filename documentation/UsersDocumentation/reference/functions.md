@@ -17,6 +17,8 @@ The distinction enables automatic generation of code for real-world implementati
 
 If you only want to describe programs synchronously, or simulate the systems you design, logical blocks are enough.
 
+A block must be defined before it is used in the system section, and two definitions cannot have the same name.
+
 ## Logical blocks
 
 ### Syntax
@@ -33,17 +35,45 @@ then {
 -> lastOutputDataflowName(/* expression */)
 ```
 
+Both sections are mandatory, even when empty (`init {} then {}`). A block can have no parameter and no output.
+
 ### Parameters
 
-TODO: parameter syntax, default values (`int x = 3`), parameters are writable inside the block and what that implies.
+```
+<T>[d1]...[dn] name
+<T>[d1]...[dn] name = default-expression
+```
+
+- A parameter is an input dataflow. It is fed in the system section, either by the output of another block or by a constant expression (see [System section](system.md)).
+- A default value gives the parameter its value before the block has received anything. Default values are evaluated in declaration order and can use the parameters declared before them: `logical f(int a = 2, int b = a + 1)`. (SIDE EFFECT, DO NOT RELY ON IT)
+- If **every** parameter has a default value, the block runs its first `then` section without waiting for inputs. Otherwise, it waits until every parameter has received a value. This is what starts a loop of blocks feeding each other (see [Execution model](execution-model.md)).
+- Before any value is received, a parameter without default value is `0`, `0.0` or `false` (in the `init` section, for example). (SHOULD NOT MATTER)
+- Parameters can be read and assigned anywhere in the block. An assigned value is overwritten when the next input arrives on that parameter, unless that input is stopped (see [collective operations](./collectives.md)).
+- Two parameters cannot have the same name.
 
 ### Name resolution
 
-TODO: how a name is resolved among parameters, inner variables and contextuals; the `_in`, `_inner` and `_ctx` suffixes used to disambiguate.
+A name refers, in this order of search, to:
+
+1. a variable declared in the current `then` section, loop or `if` body;
+2. a variable declared in the `init` section (inner state);
+3. a parameter of the block.
+
+Contextuals are only reached with `ctx.name`, never with a bare name.
+
+A variable cannot have the same name as a parameter. The parser accepts it, but the C++ generator stops with `'<name>' in '<block>' is ambiguous: it is a parameter and an internal variable; write '<name>_in' and '<name>_inner' to say which one is meant`. The suffixed names it suggests are rejected by the parser (`undeclared variable`), so the only fix is to rename one of them.
 
 ### Outputs
 
-TODO: output syntax, shape of an output, when outputs are computed.
+```
+-> name(expr)
+```
+
+- Outputs are written after the `then` section and can use its variables, the inner state and the parameters.
+- The output is computed at the end of every `then` section, after all its statements, and sent with the other outputs of the block.
+- Its type is the type of its expression; its shape is the shape of the expression at each tick.
+- An output has exactly one expression, and two outputs cannot have the same name.
+- Outputs are not computed in the `init` section: they are first sent after the first `then` section.
 
 ## Physical blocks
 
@@ -55,4 +85,22 @@ A physical block has everything a logical block has. It also:
 
 An input declared as `sensor` can only receive data from an `actuator` output, and an `actuator` output can only provide data to `sensor` inputs.
 
-TODO: syntax of `sensor` parameters and `actuator` outputs; what is allowed in the with section of a physical.
+### Syntax
+
+```c
+physical myPhysical(sensor float temperature, int setpoint = 20)
+with {
+  ctx float position = 0.0;
+  Wire port;
+}
+init { }
+then { }
+-> actuator heat(temperature + 1.0)
+-> level(setpoint)
+```
+
+- `sensor` is written before the type of the parameter: `sensor int [3] samples`.
+- `actuator` is written after the arrow: `-> actuator name(expr)`.
+- The with section comes between the parameters and the `init` section. It declares the contextuals and channels of the physical, as for an object (see [Nodes](nodes.md)). It can also contain ordinary statements, but the variables they declare cannot be used in contextual declarations (whose dimensions and initial values must be constants) and do not exist outside the with section. (TO FIX, BECAUSE STATEMENTS SHOULD ALLOW TO SET CONTEXTUAL VALUES NICELY)
+- A physical reads and writes its own contextuals with `ctx.name`.
+- `fromfile` is not allowed in a with section; nor is `probe`.

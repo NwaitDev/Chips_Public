@@ -1,17 +1,72 @@
 # Diagnostics
 
-TODO: for each frequent error, the message, its cause and the fix.
+`chipsc` runs several tools in sequence, and each reports errors in its own format (TO UNIFORMIZE):
+
+| Stage | Format |
+| --- | --- |
+| Parser (syntax) | `Syntax error line L:C – <ANTLR message>` |
+| Parser (types) | `type error at line L, column C in '<definition>': <message> (expression: <text>)` |
+| Parser (other checks) | `error at line L, column C: <message>` |
+| C++ generator | `<file>:L:C: error: <message>` |
+| Transformation to BIP | `ATL transformation Error: <message>` in `BipXmiGeneratorDebug.log`; these do not stop the compilation |
+| Simulation | `<message>` followed by `at <file>:L:C: <statement>` |
+
+The logs of every stage are written in the output folder (`CHIPS_GENERATED` by default).
 
 ## Compile-time errors
 
 | Message | Cause | Fix |
 | --- | --- | --- |
-| TODO | TODO | TODO |
+| `Syntax error line L:C – extraneous input '-' ...` | Unary minus after `*`, `/` or `%` (`a * -2`). | Use parentheses: `a * (-2)`. |
+| `operands must have the same type, got int and bool` | A comparison combined with `&&` or `\|\|` without parentheses (`a < 3 && b > 1`), or operands of different types. | Parenthesize each comparison; cast `int`/`float` operands. |
+| `operands must have the same type, got float and int` | Mixing `int` and `float` (`x + 1` with `x` a `float`). | Write `1.0`, or cast: `(float) n`. |
+| `numeric operands expected, got bool` | Arithmetic or ordering on `bool` values. | Use `&&`, `\|\|`, `!`. |
+| `modulo needs int operands` | `%` on `float` values. | Cast to `int`. |
+| `cannot cast to bool` / `cast needs a numeric operand` | Cast to or from `bool`. | Use a comparison: `x != 0`. |
+| `undeclared variable '<x>'` | Unknown name, a contextual used without `ctx.`, or a name suffixed with `_in`, `_inner` or `_ctx`. | Declare it, or write `ctx.x`. |
+| `duplicate variable '<x>' in '<block>'` | Same name declared twice in one scope, including an `init` variable redeclared in `then`. | Rename, or assign instead of declaring. |
+| `'<x>' in '<block>' is ambiguous: it is a parameter and an internal variable ...` | A variable has the name of a parameter. | Rename one of them. |
+| `'ctx.<x>' cannot be used in the init section of a function` | Contextual in `init`. | Move it to `then`. |
+| `contextual variable '<x>' is ambiguous, it is declared in nodes ...` | `ctx.x` in a logical block, with `x` declared by several node definitions. | Give the contextuals different names. |
+| `contextual variable '<x>' is assigned in collective definition ...` | `ctx.x = ...` in a collective operation. | Write contextuals from a block. |
+| `the dimensions / the initial value of contextual variable '<x>' must be a constant expression` | A contextual declaration uses a variable. | Use literals. |
+| `unknown function '<f>'` | Not a built-in function. | See [Expressions](expressions.md). |
+| `'<f>' takes exactly one int parameter` | `range`, `zeros` or `ones` with several arguments as a loop iterable. | Loop over one dimension at a time. |
+| `cannot iterate over the result of '<f>'` | `for ... in f(...)` with `f` other than `range`, `zeros`, `ones`. | Store the result in a variable and loop over it. |
+| `probe can only be used in the init and then sections of a function` | `probe` in a with section, a collective or the system section. | — |
+| `fromfile can only be used in the init and then sections of a function` | Same for `fromfile`. | — |
+| `output '<o>' has several expressions, Chips 1.1 allows one` | `-> out(a, b)` in a block. | One expression per output. |
+| `duplicate output / parameter / sensor / actuator '<n>'` | Two outputs or parameters with the same name. Also reported when two blocks have the same name. | Rename. |
+| `definition '<D>' is not defined` | Instance of an unknown or later-defined block. | Define it before the system section. |
+| `block '<b>' is not declared` | Unknown instance in the system section. | Declare the instance first. |
+| `'<p>' is neither a parameter nor a channel of '<D>'` | Feeding a name the block does not have. | — |
+| `parameter '<p>' expects <T>, got <U>` | Plugged output or fed value of the wrong type. | — |
+| `sensors must be fed by actuators, and other parameters by outputs or values` | Sensor / actuator rule broken. | — |
+| `channel '<c>' must be plugged to a channel` / `parameter '<p>' cannot be fed by a channel` | Mixing channels and dataflows. | — |
+| `incompatible channel types: '<A>' and '<B>'` | Plugging channels of different types. | — |
+| `a logical block cannot support another component` | `link x to aLogical`. | Link to an object or a physical. |
+| `collective function '<c>' is not defined` | Unknown operation in `(c) block.out`. | — |
+| `a collective operation cannot be applied to a channel` | `(c) node.channel`. | — |
+| `channel '<c>' is not declared in node '<N>'` | Channeled output on an unknown channel. | — |
+| `default output is unreachable: every channel of node '<N>' already has an output` | `-> default` with every channel already covered. | Remove it. |
+| `output for '<x>' provides n expression(s), expected m (or a single stop) ...` | Output with the wrong number of expressions. | One per accumulator variable. |
+| `conflicting types inferred for 'input' ...` | `input` used with different types in one operation. | — |
+| `this statement is not allowed in the system section` | `ctx.x = ...`, `probe` or `fromfile` in the system section. | — |
+
+Messages from the transformation to BIP that do not stop compilation but usually mean the model is wrong: `a dimension of <x> cannot be computed statically, 1 is used instead`, `no node linked to <block> holds a contextual variable named <x>`, `Cannot plug (feeding) ... already connected`, `Duplicate channel / contextual with name "<x>" ignored`.
 
 ## Runtime errors
 
 | Message | Cause | Fix |
 | --- | --- | --- |
-| `shape mismatch between lhs ... and rhs ...` | TODO | TODO |
-| `chips_fromfile: ...: no more lines to read` | TODO | TODO |
-| TODO | TODO | TODO |
+| `<op> : shape mismatch between lhs {..} and rhs {..}` | Operator, assignment, `min`/`max` or received value with shapes that differ. Scalars are not broadcast. | Make the shapes equal (`ones(n) * k`), or index. |
+| `slice assignment : shape mismatch, n element(s) expected, m given` | `x[i] = v` with `v` of the wrong size. | — |
+| `Index out of bounds` / `Incorrect number of indices` | Index outside the array, or too many indices. | — |
+| `<f> only accepts singletons` | `sqrt`, trigonometric functions, `exp` or `log` on an array. | Loop over the elements. |
+| `division by zero in chips operator/` / `modulo by zero in chips operator%` | Zero divisor. | — |
+| `ones(): each dimension argument must be a chips<int> of shape (1)` | Array passed as a dimension (same for `zeros`, `range`). | — |
+| `chips_fromfile: ...: no more lines to read` | `ONCE` read past the last line. | Use `LOOP`, or add lines. |
+| `chips_fromfile: ...` (other) | See [Statements](statements.md#fromfile). | — |
+| `chips_probe: cannot open '<path>'` | Probe folder not writable. | — |
+| Segmentation fault | `==`, `!=` or unary `-` on `bool` values. | Avoid them (see [Expressions](expressions.md)). |
+| The simulation stops early, nothing is probed | Deadlock: a block waits for an input that never comes (unfed parameter, loop of blocks without default values). | Feed every parameter; give default values to the parameters of one block in each loop. |
