@@ -27,18 +27,20 @@ From the tightest to the loosest binding:
 3. `*`, `/`, `%`;
 4. unary `-`;
 5. binary `+` and `-`;
-6. `<`, `>`, `<=`, `>=`, `==`, `!=`, `&&` and `||`, all at the **same** level.
+6. `<`, `>`, `<=`, `>=`, `==`, `!=`, `&&` and `||`, all at the **same** level. (TO CORRECT)
 
 Because comparisons and logical operators share one level, `a < 3 && b > 1` is read as `a < (3 && (b > 1))` and is rejected. Put each comparison between parentheses: `(a < 3) && (b > 1)`.
 
+(TO CORRECT)
 Unary `-` can start an operand of `+` or `-`, but not of `*`, `/` or `%`: `a - -2` is valid, `a * -2` is a syntax error; write `a * (-2)`.
 
 ### Associativity
 
+(TO CORRECT)
 The grammar groups operators of the same level from the right: `10 - 3 - 2` is parsed as `10 - (3 - 2)`.
 
-- In functional blocks and collective operations, the generated C++ code is evaluated with the usual left-to-right grouping: `10 - 3 - 2` gives `5`.
-- In the system section, expressions are evaluated on the parse tree: `10 - 3 - 2` gives `9`. The same holds for `/`.
+- In functional blocks and collective operations, the generated C++ code is evaluated with the usual left-to-right grouping: `10 - 3 - 2` gives `5`. 
+- In the system section, expressions are evaluated on the parse tree: `10 - 3 - 2` gives `9`. The same holds for `/`. (TO CORRECT)
 
 Use parentheses whenever an expression chains `-` or `/`.
 
@@ -78,4 +80,4 @@ The runtime names (`imin`, `imax`, `fmin`, `fmax`, `isqrt`, `fsqrt`, `randin01`,
 
 "Scalar only" is checked at runtime: passing an array stops the simulation with `<name> only accepts singletons`.
 
-The functions can be used in `init`, `then`, outputs, parameter default values and collective operations. In the system section, only `range`, `zeros` and `ones` are evaluated by the compiler; they are meant to be used as the iterable of a `for` loop.
+The functions can be used in `init`, `then`, outputs, parameter default values and collective operations. In the system section, only `range`, `zeros` and `ones` are evaluated by the compiler.

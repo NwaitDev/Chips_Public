@@ -47,7 +47,7 @@ Both sections are mandatory, even when empty (`init {} then {}`). A block can ha
 - A parameter is an input dataflow. It is fed in the system section, either by the output of another block or by a constant expression (see [System section](system.md)).
 - A default value gives the parameter its value before the block has received anything. Default values are evaluated in declaration order and can use the parameters declared before them: `logical f(int a = 2, int b = a + 1)`. (SIDE EFFECT, DO NOT RELY ON IT)
 - If **every** parameter has a default value, the block runs its first `then` section without waiting for inputs. Otherwise, it waits until every parameter has received a value. This is what starts a loop of blocks feeding each other (see [Execution model](execution-model.md)).
-- Before any value is received, a parameter without default value is `0`, `0.0` or `false` (in the `init` section, for example). (SHOULD NOT MATTER)
+- Before any value is received, a parameter without default value is `0`, `0.0` or `false`. You may have to do with these default uninitialized values when components update their parameters with collective operations or within the `init` section. 
 - Parameters can be read and assigned anywhere in the block. An assigned value is overwritten when the next input arrives on that parameter, unless that input is stopped (see [collective operations](./collectives.md)).
 - Two parameters cannot have the same name.
 

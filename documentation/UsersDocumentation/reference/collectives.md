@@ -12,8 +12,9 @@ See the tutorial chapter [Collective operations](../tutorial/07-collective-opera
 ## Syntax
 
 ```
-spread  (<T1> a1 = e1, ..., <Tn> an = en) name among NodeType { statements }
-collect (<T1> a1 = e1, ..., <Tn> an = en) name among NodeType { statements }
+spread|collect  (<T1> a1 = e1, ..., <Tn> an = en) 
+name among NodeType 
+{ statements }
 -> @(expr)
 -> channel(expr1, ..., exprn)
 -> default(expr1, ..., exprn)
@@ -40,9 +41,9 @@ The type of the result is the type of the `@` expression; it must match the para
 ## Spread
 
 - The root is the node of the block whose output is spread (`source` above).
-- `input` is that output. It can only be used in the initial values of the accumulator. Using it in the body is not reported, but the generated C++ does not compile.
+- the `input` keyword refers to that output. It can only be used in the initial values of the accumulator. Using it in the body is not reported, but the generated C++ won't compile.
 - On the root, the accumulator starts with its initial values. On every other node, it starts with the value sent by the parent node through the channel leading to this node.
-- Each receiving block linked to a node gets the `@` output computed on that node. Nodes without a receiving block still compute and send their outputs.
+- Each receiving block linked to a node gets the `@` output computed on that node. Nodes without a receiving block still compute and send their outputs to the related channels.
 
 ## Collect
 
@@ -68,6 +69,6 @@ A block input that receives a stopped value keeps its previous value and is no l
 
 - Contextuals are read-only in collective operations: `ctx.x = ...` is a compile-time error.
 - `probe` and `fromfile` cannot be used.
-- `channel.acc` is meant for `collect`: in a `spread`, it reads the value being prepared for that channel.
+- `channel.acc` is meant for `collect` operations only (TO CHECK / REMOVE : in a `spread`, it reads the value being prepared for that channel).
 - `stop` can only appear as a whole expression: `x + stop` is a syntax error, and `isFresh(stop)` fails in the C++ generator.
 - The `@` output has one expression.
