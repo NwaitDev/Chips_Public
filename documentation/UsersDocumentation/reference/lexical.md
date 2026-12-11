@@ -13,7 +13,6 @@ The following words are reserved by [Chips.g4](../../../ChipsCompiler/FullCompil
 | Nodes and physicals | `ctx`, `sensor`, `actuator` |
 | Collective operations | `input`, `stop`, `default`, `@` |
 | Literals | `true`, `false` |
-| Reserved, currently unused | `as`, `by`, `using` |
 
 Function names (`min`, `range`, `isFresh`, ...) are not keywords: they are ordinary identifiers that the compiler recognizes in function calls.
 
