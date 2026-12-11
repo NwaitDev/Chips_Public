@@ -10536,7 +10536,13 @@ helper def : includingPartialConnectorForLogical(
 	) = 
 	let collective_cast : String = stt.feeder.collective_function.name --.debug('collective function used')
 	in
-	let current_list_of_spread_definitions : Sequence(String) = thisModule.dictionary->get('SpreadConnectorType')->getKeys()->asSequence() in 
+	let current_list_of_spread_definitions : Sequence(String) = 
+		if not thisModule.dictionary->get('SpreadConnectorType').oclIsUndefined() then
+			thisModule.dictionary->get('SpreadConnectorType')->getKeys()->asSequence() 
+		else
+			Sequence{}
+		endif
+	in 
 	let isspread : Boolean = (not current_list_of_spread_definitions->select( elem | elem = collective_cast)->isEmpty()) in
 	let root_function : String = if isspread --.debug('is a spread function')
 	then
