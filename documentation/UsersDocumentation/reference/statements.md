@@ -68,7 +68,7 @@ probe(expr);
 - There is one file per `probe` statement and per instance, named `<block>_l<line>c<column>_<instance>.csv`. An `index.csv` file lists the files, with columns `file,instance,location,expression`.
 - The files are written in the folder `<output folder>/<model>.probes`, where `<output folder>` is the folder given with `chipsc -o` (`CHIPS_GENERATED` by default). The files of the previous run are deleted.
 - After a run, `chipsc` gathers all the probes into `<output folder>/<model>.table.csv`, with one row per tick and one column per probe and instance. `--plot` also draws them in `probes.pdf`.
-- Probes in an `init` section are written with tick `0`; the first `then` section runs at tick `1`. (TO VERIFY)
+- Probes in an `init` section are written with tick `0`; the probe statements of the first `then` section will report data for tick `1` if the `init` section contained a probe statement, otherwise, it will write for tick `0`.
 
 ## `fromfile`
 
