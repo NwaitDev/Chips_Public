@@ -476,7 +476,6 @@ std::string CodeGenListener::translateCStatement(ChipsParser::C_statementContext
 
 std::string CodeGenListener::translateStatementBody(ChipsParser::StatementContext *stmt, int indent, bool inScope)
 {
-    std::string pad(indent, ' ');
 
     if (auto *loop = dynamic_cast<ChipsParser::StatementLoopContext *>(stmt))
     {
@@ -518,15 +517,17 @@ std::string CodeGenListener::translateStatementBody(ChipsParser::StatementContex
         return translateFromFile(fromfile, indent);
     }
 
-    std::string text("");
-    antlr4::misc::Interval interval = stmt->getSourceInterval();
-    for (int i = interval.a; i <= interval.b; i++)
-    {
-        text += tokens_.get(i)->getText();
-    }
-    std::cout << "unhandled: " << text << std::endl;
-    std::cout << "(it has been copied verbatim)" << std::endl;
-    return pad + text + "\n";
+    // std::string pad(indent, ' ');
+    // std::string text("");
+    // antlr4::misc::Interval interval = stmt->getSourceInterval();
+    // for (int i = interval.a; i <= interval.b; i++)
+    // {
+    //     text += tokens_.get(i)->getText();
+    // }
+    // std::cout << "unhandled: " << text << std::endl;
+    // std::cout << "(it has been copied verbatim)" << std::endl;
+    // return pad + text + "\n";
+    fail(stmt, "unsupported statement in definition '" + currentDefName() + "': " + sourceText(stmt));
 }
 
 std::string CodeGenListener::translateProbe(ChipsParser::StatementProbeContext *ctx, int indent)
@@ -1496,7 +1497,6 @@ std::string CodeGenListener::translateCStatements(const std::vector<ChipsParser:
 
 std::string CodeGenListener::translateCStatementBody(ChipsParser::C_statementContext *stmt, int indent)
 {
-    std::string pad(indent, ' ');
 
     if (auto *loop = dynamic_cast<ChipsParser::CollectiveLoopStatementContext *>(stmt))
         return translateCLoop(loop->c_loop_statement(), indent);
@@ -1516,15 +1516,18 @@ std::string CodeGenListener::translateCStatementBody(ChipsParser::C_statementCon
     if (auto *assign = dynamic_cast<ChipsParser::ContextualAssignmentContext *>(stmt))
         return translateCContextualAssignment(assign, indent);
 
-    std::string text("");
-    antlr4::misc::Interval interval = stmt->getSourceInterval();
-    for (int i = interval.a; i <= interval.b; i++)
-    {
-        text += tokens_.get(i)->getText();
-    }
-    std::cout << "unhandled: " << text << std::endl;
-    std::cout << "(it has been copied verbatim)" << std::endl;
-    return pad + text + "\n";
+    // std::string pad(indent, ' ');
+    // std::string text("");
+    // antlr4::misc::Interval interval = stmt->getSourceInterval();
+    // for (int i = interval.a; i <= interval.b; i++)
+    // {
+    //     text += tokens_.get(i)->getText();
+    // }
+    // std::cout << "unhandled: " << text << std::endl;
+    // std::cout << "(it has been copied verbatim)" << std::endl;
+    // return pad + text + "\n";
+
+    fail(stmt, "unsupported statement in collective definition '" + currentDefName() + "': " + sourceText(stmt));
 }
 
 std::string CodeGenListener::translateCLoop(ChipsParser::C_loop_statementContext *ctx, int indent)
@@ -1699,7 +1702,10 @@ std::string CodeGenListener::translateCExpr(ChipsParser::C_exprContext *ctx)
     if (auto *stopless = dynamic_cast<ChipsParser::CStoplessExpressionContext *>(ctx))
         return translateCStoplessExpr(stopless->c_stopless_expr());
 
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
+    if (dynamic_cast<ChipsParser::StopContext *>(ctx))
+        return "[]{ chips_bool s; s.stopFlag = true; return s; }()";
+
+    fail(ctx, "unsupported collective expression '" + sourceText(ctx) + "'");
 }
 
 std::string CodeGenListener::translateCStoplessExpr(ChipsParser::C_stopless_exprContext *ctx)
@@ -2353,32 +2359,47 @@ std::string CodeGenListener::translateCOutputs(ChipsParser::Collective_op_defCon
     const std::string supportTypeName = ctx->c_signature()->IDENTIFIER(1)->getText();
     const auto *chans = findChannelsForObjectName(supportTypeName);
 
-    // Emits either per-field assignments (targetVar.field = expr;) or, for the
-    // "single stop" shorthand, targetVar.stopFlag = true;
+
+    auto emitStopAll = [&](const std::string &targetVar, const std::string &p)
+    {
+        for (auto *member : sigParams)
+            oss << p << targetVar << '.' << member->IDENTIFIER()->getText() << ".stopFlag = true;\n";
+    };
+
     auto emitAssignment = [&](const std::string &targetVar, const std::vector<ChipsParser::C_exprContext*> &exprs)
     {
-        if (exprs.size() != sigParams.size())
-        {
-            const bool isSingleStop = exprs.size() == 1 &&
-                dynamic_cast<ChipsParser::StopContext *>(exprs.front());
+        const bool isSingleStop = exprs.size() == 1 &&
+            dynamic_cast<ChipsParser::StopContext *>(exprs.front());
 
-            if (!isSingleStop)
-            {
-                fail(exprs.empty() ? static_cast<antlr4::ParserRuleContext *>(ctx) : exprs.front(),
-                    "output for '" + targetVar + "' provides " + std::to_string(exprs.size()) +
-                    " expression(s), expected " + std::to_string(sigParams.size()) +
-                    " (or a single stop) to match the collective signature of " + ctx->c_signature()->IDENTIFIER(0)->getText());
-            }
-            for(auto member : sigParams)
-                oss << pad << targetVar << '.' << member->IDENTIFIER()->getText() << ".stopFlag = true;\n";
-            return;
+        if (exprs.size() != sigParams.size() && !isSingleStop)
+        {
+            fail(exprs.empty() ? static_cast<antlr4::ParserRuleContext *>(ctx) : exprs.front(),
+                "output for '" + targetVar + "' provides " + std::to_string(exprs.size()) +
+                " expression(s), expected " + std::to_string(sigParams.size()) +
+                " (or a single stop) to match the collective signature of " + ctx->c_signature()->IDENTIFIER(0)->getText());
         }
 
+        const std::string inner = pad + "    ";
+        std::string anyStopped;
+        oss << pad << "{\n";
         for (std::size_t i = 0; i < exprs.size(); ++i)
         {
-            const std::string fieldName = sigParams[i]->IDENTIFIER()->getText();
-            oss << pad << targetVar << '.' << fieldName << " = " << translateCExpr(exprs[i]) << ";\n";
+            const std::string tmp = "_out_" + std::to_string(i);
+            oss << statementGuard(exprs[i], indent + 4, sourceText(exprs[i]));
+            oss << inner << "auto " << tmp << " = " << translateCExpr(exprs[i]) << ";\n";
+            anyStopped += (i ? " || " : "") + tmp + ".stopFlag";
         }
+        oss << inner << "if (" << anyStopped << ")\n" << inner << "{\n";
+        emitStopAll(targetVar, inner + "    ");
+        oss << inner << "}\n";
+        if (!isSingleStop)
+        {
+            oss << inner << "else\n" << inner << "{\n";
+            for (std::size_t i = 0; i < exprs.size(); ++i)
+                oss << inner << "    " << targetVar << '.' << sigParams[i]->IDENTIFIER()->getText() << " = _out_" << i << ";\n";
+            oss << inner << "}\n";
+        }
+        oss << pad << "}\n";
     };
 
     std::vector<ChipsParser::C_exprContext*> defaultExprs;
@@ -2406,7 +2427,6 @@ std::string CodeGenListener::translateCOutputs(ChipsParser::Collective_op_defCon
         }
 
         coveredChannels.insert(chanName);
-        oss << statementGuard(chan, indent, sourceText(chan));
         emitAssignment(channelOutputVar(ctx, chanName), chan->c_expr());
     }
 
@@ -2419,7 +2439,6 @@ std::string CodeGenListener::translateCOutputs(ChipsParser::Collective_op_defCon
             if (coveredChannels.count(chanName))
                 continue;
 
-            oss << statementGuard(ctx->c_default_output(), indent, sourceText(ctx->c_default_output()));
             emitAssignment(channelOutputVar(ctx, chanName), defaultExprs);
         }
     }
