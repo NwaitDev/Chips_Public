@@ -4877,30 +4877,9 @@ unique lazy rule MakeFunctionalBlockCompoundType {
 				OclUndefined
 			endif;
 
-		input_ctx_buffer_declaration : bip!ComponentDeclaration =
-			if has_ctx then
-				thisModule.MakeBufferCompoundDeclaration(
-					chipsfunction.name+'_input_ctx',
-					thisModule.MakeInputBufferType(all_contextuals_ordered_types)
-				)
-			else
-				OclUndefined
-			endif;
-
-		output_ctx_buffer_declaration : bip!ComponentDeclaration =
-			if has_ctx then
-				thisModule.MakeBufferCompoundDeclaration(
-					chipsfunction.name+'_output_ctx',
-					thisModule.MakeOutputBufferType(all_contextuals_ordered_types)
-				)
-			else
-				OclUndefined
-			endif;
-
 		buffers_sequence : Sequence(bip!ComponentDeclaration) =
 			(if has_inputs then Sequence{input_buffer_declaration} else Sequence{} endif)
-			->union(if has_outputs then Sequence{output_buffer_declaration} else Sequence{} endif)
-			->union(if has_ctx then Sequence{input_ctx_buffer_declaration, output_ctx_buffer_declaration} else Sequence{} endif);
+			->union(if has_outputs then Sequence{output_buffer_declaration} else Sequence{} endif);
 
 		--------------------------------------------
 		--------------------------------------------
@@ -4960,55 +4939,7 @@ unique lazy rule MakeFunctionalBlockCompoundType {
 
 		connectors_sequence : Sequence(bip!ConnectorDeclaration) =
 			(if has_inputs then Sequence{connector_input_buffer_to_core} else Sequence{} endif)
-			->union(if has_outputs then Sequence{connector_core_to_output_buffer} else Sequence{} endif)
-			->union(
-				if not has_ctx then
-					Sequence{}
-				else
-					Sequence{
-						thisModule.MakeConnectorDeclaration(
-							'input_ctx_to_core',
-							thisModule.MakeFlowConnectorType(all_contextuals_ordered_types),
-							Sequence{
-								thisModule.MakePortDeclarationReferenceParameter(
-									thisModule.dictionary->get('FlowConnectorTypes')->get(all_contextuals_ordered_types)->get('s_port'),
-									thisModule.MakeComponentSubPortDeclarationReference(
-										thisModule.dictionary->get('InputBufferTypes')->get(all_contextuals_ordered_types)->get('eoutput'),
-										input_ctx_buffer_declaration
-									)
-								),
-								thisModule.MakePortDeclarationReferenceParameter(
-									thisModule.dictionary->get('FlowConnectorTypes')->get(all_contextuals_ordered_types)->get('r_port'),
-									thisModule.MakeComponentSubPortDeclarationReference(
-										thisModule.dictionary->get('CoreAtomTypes')->get(chipsfunction.name)->get('aepd')->get('read_ctx'),
-										core_component_declaration
-									)
-								)
-							}
-						),
-						thisModule.MakeConnectorDeclaration(
-							'core_to_output_ctx',
-							thisModule.MakeFlowConnectorType(all_contextuals_ordered_types),
-							Sequence{
-								thisModule.MakePortDeclarationReferenceParameter(
-									thisModule.dictionary->get('FlowConnectorTypes')->get(all_contextuals_ordered_types)->get('s_port'),
-									thisModule.MakeComponentSubPortDeclarationReference(
-										thisModule.dictionary->get('CoreAtomTypes')->get(chipsfunction.name)->get('aepd')->get('write_ctx'),
-										core_component_declaration
-									)
-								),
-								thisModule.MakePortDeclarationReferenceParameter(
-									thisModule.dictionary->get('FlowConnectorTypes')->get(all_contextuals_ordered_types)->get('r_port'),
-									thisModule.MakeComponentSubPortDeclarationReference(
-										thisModule.dictionary->get('OutputBufferTypes')->get(all_contextuals_ordered_types)->get('einput'),
-										output_ctx_buffer_declaration
-									)
-								)
-							}
-						)
-					}
-				endif
-			);
+			->union(if has_outputs then Sequence{connector_core_to_output_buffer} else Sequence{} endif);
 		
 		exported_inputs : Map(String,bip!CompoundExportPortDeclaration) = 
 			all_indexed_inputs->iterate(
@@ -5050,45 +4981,33 @@ unique lazy rule MakeFunctionalBlockCompoundType {
 				)
 			);
 
-		exported_input_ctx : Set(bip!CompoundExportPortDeclaration) = 
-			all_indexed_contextuals->iterate(
-				p ; map : Map(String,bip!CompoundExportPortDeclaration) = Map{} | 
-				map->including(
-					p.name,
-					thisModule.MakeCompoundExportPortDeclaration(
-						p.name+'_input_ctx',
-						Sequence{p.type},
-						Sequence{thisModule.MakeComponentSubPortDeclarationReference(
-							thisModule.dictionary
-								->get('InputBufferTypes')
-								->get(all_contextuals_ordered_types)
-								->get('einputs')
-								->get(p.iindex),
-							input_ctx_buffer_declaration
-						)}
-					)
+		exported_input_ctx : bip!CompoundExportPortDeclaration = 
+			if has_ctx then
+				thisModule.MakeCompoundExportPortDeclaration(
+					chipsfunction.name+'_read_ctx',
+					all_contextuals_ordered_types,
+					Sequence{thisModule.MakeComponentSubPortDeclarationReference(
+						thisModule.dictionary->get('CoreAtomTypes')->get(chipsfunction.name)->get('aepd')->get('read_ctx'),
+						core_component_declaration
+					)}
 				)
-			);
+			else
+				OclUndefined
+			endif;
 		
-		exported_output_ctx : Set(bip!CompoundExportPortDeclaration) = 
-			all_indexed_contextuals->iterate(
-				p ; map : Map(String, bip!CompoundExportPortDeclaration) = Map{} | 
-				map->including(
-					p.name,
-					thisModule.MakeCompoundExportPortDeclaration(
-						p.name+'_output_ctx',
-						Sequence{p.type},
-						Sequence{thisModule.MakeComponentSubPortDeclarationReference(
-							thisModule.dictionary
-								->get('OutputBufferTypes')
-								->get(all_contextuals_ordered_types)
-								->get('eoutputs')
-								->get(p.iindex),
-							output_ctx_buffer_declaration
-						)}
-					)
+		exported_output_ctx : bip!CompoundExportPortDeclaration = 
+			if has_ctx then
+				thisModule.MakeCompoundExportPortDeclaration(
+					chipsfunction.name+'_write_ctx',
+					all_contextuals_ordered_types,
+					Sequence{thisModule.MakeComponentSubPortDeclarationReference(
+						thisModule.dictionary->get('CoreAtomTypes')->get(chipsfunction.name)->get('aepd')->get('write_ctx'),
+						core_component_declaration
+					)}
 				)
-			);
+			else
+				OclUndefined
+			endif;
 
 		exportedportdecl : Sequence(bip!CompoundExportPortDeclaration) =
 			exported_inputs->getValues()
@@ -5097,10 +5016,9 @@ unique lazy rule MakeFunctionalBlockCompoundType {
 			)
 			->union(
 				if (all_contextuals->isEmpty()) then
-					Set{}
+					Bag{}
 				else
-					exported_input_ctx->getValues()
-					->union(exported_output_ctx->getValues())
+					Bag{exported_input_ctx, exported_output_ctx}
 				endif
 			)->asSequence()->toArray();
 	}
@@ -6808,76 +6726,122 @@ rule Program2BipPackage {
 					thisModule.range(memory.mem.fblocks->get(fb.fbkey).dimensions)->iterate(
 						comp_index ; connectorlist2 : Sequence(bip!ConnectorDeclaration) = Sequence{} |
 						connectorlist2->union(
-							fb.ctxs->collect( ctx |
-								Sequence{
+							Sequence{
+								let ctx_types : Sequence(String) = fb.ctxs->collect(t | t.type) in
+								let gather_type : bip!ConnectorType = thisModule.MakeMany2OneConnectorType(ctx_types) in
+								let gather : bip!ConnectorDeclaration =
 									thisModule.MakeConnectorDeclaration(
-										memory.mem.fblocks->get(fb.fbkey).ftype.name+'_'+ctx.name+'_input_ctx_connector'+thisModule.NextId().toString(),
-										thisModule.MakeFlowConnectorType(Sequence{ctx.type}),
+										memory.mem.fblocks->get(fb.fbkey).ftype.name+'_ctx_gather_connector'+thisModule.NextId().toString(),
+										gather_type,
+										fb.ctxs->augmentWithIindex()->collect( t |
+											thisModule.MakePortDeclarationReferenceParameter(
+												thisModule.dictionary
+													->get('Many2OneConnectorTypes')
+													->get(ctx_types)
+													->get('cppd')
+													->get(t.iindex),
+												thisModule.MakeComponentSubPortDeclarationReference(
+													thisModule.dictionary
+														->get('ContextualTypes')
+														->get(t.data.type)
+														->get('aepd_give'),
+													memory.mem->getCtxAtom(fb.fbkey, Sequence{comp_index}, t.data.name)
+												)
+											)
+										)
+									) in
+								let scatter_type : bip!ConnectorType = thisModule.MakeOne2ManyConnectorType(ctx_types) in
+								let scatter : bip!ConnectorDeclaration =
+									thisModule.MakeConnectorDeclaration(
+										memory.mem.fblocks->get(fb.fbkey).ftype.name+'_ctx_scatter_connector'+thisModule.NextId().toString(),
+										scatter_type,
+										fb.ctxs->augmentWithIindex()->collect( t |
+											thisModule.MakePortDeclarationReferenceParameter(
+												thisModule.dictionary
+													->get('One2ManyConnectorTypes')
+													->get(ctx_types)
+													->get('cppd')
+													->get(t.iindex),
+												thisModule.MakeComponentSubPortDeclarationReference(
+													thisModule.dictionary
+														->get('ContextualTypes')
+														->get(t.data.type)
+														->get('aepd_rcv'),
+													memory.mem->getCtxAtom(fb.fbkey, Sequence{comp_index}, t.data.name)
+												)
+											)
+										)
+									) in
+								Sequence{
+									gather,
+									thisModule.MakeConnectorDeclaration(
+										memory.mem.fblocks->get(fb.fbkey).ftype.name+'_input_ctx_connector'+thisModule.NextId().toString(),
+										thisModule.MakeFlowConnectorType(ctx_types),
 										Sequence{
 											thisModule.MakePortDeclarationReferenceParameter(
 												thisModule.dictionary
 													->get('FlowConnectorTypes')
-													->get(Sequence{ctx.type})
+													->get(ctx_types)
 													->get('s_port'),
-												thisModule.MakeComponentSubPortDeclarationReference(
+												thisModule.MakeConnectorSubPortDeclarationReference(
 													thisModule.dictionary
-														->get('ContextualTypes')
-														->get(ctx.type)
-														->get('aepd_give'),
-													memory.mem->getCtxAtom(fb.fbkey, Sequence{comp_index}, ctx.name)
+														->get('Many2OneConnectorTypes')
+														->get(ctx_types)
+														->get('epd'),
+													gather
 												)
 											),
 											thisModule.MakePortDeclarationReferenceParameter(
 												thisModule.dictionary
 													->get('FlowConnectorTypes')
-													->get(Sequence{ctx.type})
+													->get(ctx_types)
 													->get('r_port'),
 												thisModule.MakeComponentSubPortDeclarationReference(
 													thisModule.dictionary
 														->get('FunctionalBlockCompoundTypes')
 														->get(memory.mem.fblocks->get(fb.fbkey).ftype.name)
-														->get('ectxinput')
-														->get(ctx.name),
-													memory.mem.fblocks->get(fb.fbkey).instances.debug()->get(comp_index)
+														->get('ectxinput'),
+													memory.mem.fblocks->get(fb.fbkey).instances->get(comp_index)
 												)
 											)
 										}
-									),
+									)
+									,
+									scatter,
 									thisModule.MakeConnectorDeclaration(
-										memory.mem.fblocks->get(fb.fbkey).ftype.name+'_'+ctx.name+'_output_ctx_connector'+thisModule.NextId().toString(),
-										thisModule.MakeFlowConnectorType(Sequence{ctx.type}),
+										memory.mem.fblocks->get(fb.fbkey).ftype.name+'_output_ctx_connector'+thisModule.NextId().toString(),
+										thisModule.MakeFlowConnectorType(ctx_types),
 										Sequence{
 											thisModule.MakePortDeclarationReferenceParameter(
 												thisModule.dictionary
 													->get('FlowConnectorTypes')
-													->get(Sequence{ctx.type})
+													->get(ctx_types)
 													->get('s_port'),
 												thisModule.MakeComponentSubPortDeclarationReference(
 													thisModule.dictionary
 														->get('FunctionalBlockCompoundTypes')
 														->get(memory.mem.fblocks->get(fb.fbkey).ftype.name)
-														->get('ectxoutput')
-														->get(ctx.name),
+														->get('ectxoutput'),
 													memory.mem.fblocks->get(fb.fbkey).instances->get(comp_index)
 												)
 											),
 											thisModule.MakePortDeclarationReferenceParameter(
 												thisModule.dictionary
 													->get('FlowConnectorTypes')
-													->get(Sequence{ctx.type})
+													->get(ctx_types)
 													->get('r_port'),
-												thisModule.MakeComponentSubPortDeclarationReference(
+												thisModule.MakeConnectorSubPortDeclarationReference(
 													thisModule.dictionary
-														->get('ContextualTypes')
-														->get(ctx.type)
-														->get('aepd_rcv'),
-													memory.mem->getCtxAtom(fb.fbkey, Sequence{comp_index}, ctx.name)
+														->get('One2ManyConnectorTypes')
+														->get(ctx_types)
+														->get('epd'),
+													scatter
 												)
 											)
 										}
 									)
 								}
-							)
+							}->flatten()
 						)
 					)
 				)
