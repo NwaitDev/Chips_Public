@@ -5,6 +5,7 @@ declare -A DESCRIPTIONS=(
     ["--chips-xmi"]="Stop the compilation after having generated the xmi serialized version of <file> chips model. Only works with .chips files."
     ["--bip-xmi"]="Stop the compilation after having generated the xmi serialized version of <file> equivalent bip model. Only works with .chips and .chips.xmi files."
     ["--bip"]="Stop the compilation after having generated the bip model of <file>. Only works with .chips, .chips.xmi and .bip.xmi files."
+    ["--prune"]="Remove from the bip xmi model the types, connectors and function prototypes that are not used by the root component. Only works with .chips, .chips.xmi and .bip.xmi files."
     ["--cpp-only"]="Only generate the c++ procedures relative to <file> components. Only works with .chips files."
     ["--max-ticks"]="Maximum number of computation cycles after which every component stops (default: 1000)."
     ["--metrics"]="Print the time spent in each step and statistics about the models."
@@ -14,7 +15,7 @@ declare -A DESCRIPTIONS=(
     ["--plot"]="Plot the probed values (one pdf page per instance) in <folder>/probes.pdf. Only works with .chips files (after running the system) and probe index.csv files."
 )
 
-OPTION_ORDER=(-h -i --chips-xmi --bip-xmi --bip --cpp-only --max-ticks --metrics --include -o --no-run --plot)
+OPTION_ORDER=(-h -i --chips-xmi --bip-xmi --bip --cpp-only --prune --max-ticks --metrics --include -o --no-run --plot)
 declare -A OPTION_ARGS=(
     ["--max-ticks"]="<n>"
     ["--include"]="<lib>"
@@ -66,6 +67,7 @@ parse_args() {
     METRICS=0
     NO_RUN=0
     PLOT=0
+    PRUNE=0
     OUTPUT_DIR=""
     INCLUDES=()
 
@@ -73,6 +75,10 @@ parse_args() {
         case "$1" in
             --chips-xmi|--bip-xmi|--bip|--cpp-only)
                 STOP_FLAGS+=("$1")
+                shift
+                ;;
+            --prune)
+                PRUNE=1
                 shift
                 ;;
             --max-ticks)
@@ -174,6 +180,14 @@ validate_args() {
         --bip)       require_format "$STOP_FLAG" chips chips.xmi bip.xmi ;;
         --cpp-only)  require_format "$STOP_FLAG" chips ;;
     esac
+
+    if [[ "$PRUNE" -eq 1 ]]; then
+        require_format --prune chips chips.xmi bip.xmi
+        if [[ "$STOP_FLAG" == "--chips-xmi" || "$STOP_FLAG" == "--cpp-only" ]]; then
+            echo "Error: --prune needs a bip xmi model, it cannot be combined with $STOP_FLAG." >&2
+            exit 1
+        fi
+    fi
 
     if [[ "${#INCLUDES[@]}" -gt 0 ]]; then
         require_format --include chips

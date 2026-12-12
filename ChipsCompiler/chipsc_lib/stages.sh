@@ -21,6 +21,7 @@ plan_stages() {
 
     CHIPS_XMI_FILE="$OUTPUT_DIR/out.chips.xmi"
     BIP_XMI_FILE="$OUTPUT_DIR/out.bip.xmi"
+    [[ "$FORMAT" == "bip.xmi" ]] && BIP_XMI_FILE="$FILE"
     BIP_FILE=""
     PROBE_DIR=""
 }
@@ -39,7 +40,6 @@ stage_chips_xmi() {
 }
 
 stage_bip_xmi() {
-    [[ "$FORMAT" == "chips.xmi" ]] && CHIPS_XMI_FILE="$FILE"
     run_step \
         "CHIPS XMI -> BIP XMI" \
         "$OUTPUT_DIR/BipXmiGeneratorDebug.log" \
@@ -49,6 +49,19 @@ stage_bip_xmi() {
         "$CHIPS_XMI_FILE" \
         "$ATL_TRANSFORMATION" \
         "$BIP_XMI_FILE"
+}
+
+stage_prune() {
+    local pruned="$OUTPUT_DIR/out.pruned.bip.xmi"
+    run_step \
+        "BIP XMI pruning" \
+        "$OUTPUT_DIR/BipPruneDebug.log" \
+        "$BIP_PRUNER" \
+        -p -r "$ROOT_COMPONENT" \
+        "$BIP_METAMODEL" \
+        "$BIP_XMI_FILE" \
+        "$pruned"
+    BIP_XMI_FILE="$pruned"
 }
 
 stage_cpp() {
@@ -182,6 +195,9 @@ run_pipeline() {
     fi
     if stage_selected 2; then
         stage_bip_xmi
+    fi
+        if [[ "$PRUNE" -eq 1 ]] && { stage_selected 2 || stage_selected 3; }; then
+        stage_prune
     fi
     if [[ "$DO_CPP" -eq 1 ]]; then
         stage_cpp

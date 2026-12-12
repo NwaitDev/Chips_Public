@@ -3,6 +3,17 @@ init{}then{
     probe(data);
 }->out(data)
 
+
+logical testComponent()
+init{
+    int a = 0;
+    float b = random();
+} then {
+    for i in range(a) {
+        b = b + 0.3;
+    }
+}->out(b)
+
 logical Initialized(int data = 0)
 init{}then{
     probe(data);
