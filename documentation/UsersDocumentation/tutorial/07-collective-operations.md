@@ -172,7 +172,8 @@ With `listener` blocks fed by `(everyThird) ticker.out`, `v` is only fresh every
 `stop` is a value meaning "nothing to send". It can only be used in collective operations, as a whole expression:
 
 - `x = stop;` stops the accumulator variable `x`;
-- `-> channel(stop)` or `-> @(stop)` stops every variable of that output.
+- `-> channel(stop)`, `-> default(stop)` or `-> @(stop)` stops every variable of that output;
+- if any expression of a channeled or default output is stopped, every variable of that output is stopped too.
 
 A stopped value is never fresh: `isFresh(x)` returns `false` when `x` is stopped.
 A stopped value propagates through expressions: an operation or a function call with a stopped operand gives a stopped result. `isFresh` is the only exception: its result is never stopped. In the spread above, `default(v)` is stopped whenever `v` is, so the nodes further down the tree also receive a stopped value.
