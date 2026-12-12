@@ -155,7 +155,7 @@ stage_build() {
     run_step \
         "System build" \
         "$OUTPUT_DIR/BuildDebug.log" \
-        cmake --build "$BUILD_ROOT/build"
+        with_build_progress cmake --build "$BUILD_ROOT/build"
 
     echo
     echo "System executable: $BUILD_ROOT/build/system"
