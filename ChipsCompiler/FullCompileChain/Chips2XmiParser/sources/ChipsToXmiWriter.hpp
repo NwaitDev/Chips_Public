@@ -46,6 +46,7 @@ public:
   template <dataflow_kind dfk, dataflow_type dft>
   void visit(function_output<dfk, dft> &node);
   void visit(probe_statement &node);
+  void visit(fromfile_statement &node);
 
   template <dataflow_type dft, statement_env stenv>
   void visit(dataflow_declaration<dft, stenv> &node);

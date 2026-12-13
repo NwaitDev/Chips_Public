@@ -1,0 +1,45 @@
+logical ticker() init {
+    int t = 0;
+} then {
+    t = t + 1;
+} -> out(t)
+
+object Cell with {
+    Chan left;
+    Chan right;
+}
+
+spread (int v = input) everyThird among Cell {
+    if (v % 3 != 0) {
+        v = stop;
+    }
+}
+-> @(v)
+-> default(v)
+
+logical listener(int v) init {
+    int last = 0;
+} then {
+    if (isFresh(v)) {
+        last = v;
+    }
+    probe(isFresh(v));
+    probe(last);
+}
+
+system {
+    Cell [4] cells;
+    ticker tk;
+    listener [3] listeners;
+    for i in range(3) {
+        cells[i].right(cells[i+1].left);
+        cells[i+1].left(cells[i].right);
+    }
+    link tk to cells[0];
+    link listeners[0] to cells[0];
+    link listeners[1] to cells[2];
+    link listeners[2] to cells[3];
+    for i in range(3) {
+        listeners[i].v((everyThird) tk.out);
+    }
+}

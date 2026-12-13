@@ -1,0 +1,35 @@
+logical Uninitialized(int data)
+init{}then{
+    probe(data);
+}->out(data)
+
+
+logical testComponent()
+init{
+    int a = 0;
+    float b = random();
+} then {
+    for i in range(a) {
+        b = b + 0.3;
+    }
+}->out(b)
+
+logical Initialized(int data = 0)
+init{}then{
+    probe(data);
+}->out(data)
+
+system{
+    Uninitialized u;
+    Initialized i;
+
+    i.data(u.out);
+    u.data(i.out);
+
+    Uninitialized u2;
+    Uninitialized u3;
+
+    u2.data(u3.out);
+    u3.data(u2.out);
+
+}

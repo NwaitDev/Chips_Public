@@ -215,6 +215,8 @@ public:
 
   std::any visitStatementProbe(ChipsParser::StatementProbeContext *ctx) override;
 
+  std::any visitStatementFromFile(ChipsParser::StatementFromFileContext *ctx) override;
+
   std::any visitC_loop_statement(ChipsParser::C_loop_statementContext *ctx) override;
   std::any visitC_loop_in(ChipsParser::C_loop_inContext *ctx) override;
 

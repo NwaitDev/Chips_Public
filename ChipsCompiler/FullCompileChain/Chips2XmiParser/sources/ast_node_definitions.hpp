@@ -1419,6 +1419,11 @@ public:
   void accept(chips_ast2xmi_visitor &v) override;
 };
 
+/**
+ * Concrete class
+ * represent a node that specifies that we want to write the value of the 
+ * expression it has as parameter in a csv file at simulation time
+ */
 class probe_statement
     : public statement<statement_env::DEFINITION, recurring_statement::PROBE> {
 public:
@@ -1442,7 +1447,25 @@ public:
   void accept(chips_ast2xmi_visitor &v) override;
 };
 
+/**
+ * Concrete class
+ * represent a node that specifies that we want to read from a csv file
+ * the value to assign to a variable at simulation time.
+ */
+class fromfile_statement
+    : public statement<statement_env::DEFINITION, recurring_statement::FROMFILE> {
+public:
+  std::string m_path;
+  std::string m_mode;
+  std::string m_location;
 
+  fromfile_statement(int line, int column, std::string path, std::string mode, std::string location)
+      : ast_node(line, column),
+        statement<statement_env::DEFINITION, recurring_statement::FROMFILE>(line, column),
+        m_path(std::move(path)), m_mode(std::move(mode)), m_location(std::move(location)) {}
+
+  void accept(chips_ast2xmi_visitor &v) override;
+};
 
 /**
  * Concrete class

@@ -373,70 +373,72 @@ public:
     return resolve_variable(venv, "ctx." + ctx->IDENTIFIER()->getText(), ctx);
   }
 
-  std::any visitFunction(ChipsParser::FunctionContext *ctx)
+    std::any visitFunction(ChipsParser::FunctionContext *ctx)
   {
-    std::string name = ctx->IDENTIFIER()->getText();
-    std::vector<ChipsParser::ExprContext *> args = ctx->expr();
+    const std::string name = ctx->IDENTIFIER()->getText();
+    const std::vector<ChipsParser::ExprContext *> args = ctx->expr();
+    const auto arity = [&](std::size_t n, const std::string &what)
+    {
+      if (args.size() != n)
+        type_fail(venv, ctx, "'" + name + "' takes " + what);
+    };
+
     if (name == "range" || name == "zeros" || name == "ones")
     {
-      if (args.size() != 1)
-      {
-        type_fail(venv, ctx, "'" + name + "' takes exactly one int parameter");
-      }
-      expect(args[0], dataflow_type::INT, "'" + name + "' parameter");
+      if (args.empty())
+        type_fail(venv, ctx, "'" + name + "' takes at least one int parameter");
+      for (std::size_t i = 0; i < args.size(); ++i)
+        expect(args[i], dataflow_type::INT, "'" + name + "' dimension " + std::to_string(i + 1));
       return dataflow_type::INT;
     }
-    if (name == "randin01")
+    if (name == "random" || name == "randin01")
     {
-      if (!args.empty())
-      {
-        type_fail(venv, ctx, "'randin01' takes no parameter");
-      }
+      arity(0, "no parameter");
       return dataflow_type::FLOAT;
     }
-    if (name == "is_fresh")
+    if (name == "isFresh" || name == "is_fresh")
     {
-      if (args.size() != 1)
-      {
-        type_fail(venv, ctx, "'is_fresh' takes exactly one parameter");
-      }
+      arity(1, "exactly one parameter");
       type_of(args[0]);
       return dataflow_type::BOOL;
     }
-    if (name == "imin" || name == "imax")
+    if (name == "min" || name == "max")
     {
-      if (args.size() != 2)
-      {
-        type_fail(venv, ctx, "'imin/imax' function takes exactly 2 parameters");
-      }
-      return dataflow_type::INT;
+      arity(2, "exactly two parameters of the same numeric type");
+      const dataflow_type t = type_of(args[0]);
+      if (!is_numeric(t))
+        type_fail(venv, args[0], "'" + name + "' parameter 1: numeric type expected, got " + type_name(t));
+      expect(args[1], t, "'" + name + "' parameter 2");
+      return t;
     }
-    if (name == "fmin" || name == "fmax")
+    if (name == "imin" || name == "imax" || name == "fmin" || name == "fmax")
     {
-      if (args.size() != 2)
-      {
-        type_fail(venv, ctx, "'fmin/fmax' function takes exactly 2 parameters");
-      }
-      return dataflow_type::FLOAT;
+      arity(2, "exactly two parameters");
+      const dataflow_type t = name[0] == 'i' ? dataflow_type::INT : dataflow_type::FLOAT;
+      expect(args[0], t, "'" + name + "' parameter 1");
+      expect(args[1], t, "'" + name + "' parameter 2");
+      return t;
+    }
+    if (name == "sqrt")
+    {
+      arity(1, "exactly one numeric parameter");
+      const dataflow_type t = type_of(args[0]);
+      if (!is_numeric(t))
+        type_fail(venv, args[0], "'sqrt' parameter: numeric type expected, got " + type_name(t));
+      return t;
     }
     if (name == "isqrt")
     {
-      if (args.size() != 1)
-      {
-        type_fail(venv, ctx, "'isqrt' takes exactly one parameter");
-      }
-      type_of(args[0]);
+      arity(1, "exactly one int parameter");
+      expect(args[0], dataflow_type::INT, "'isqrt' parameter");
       return dataflow_type::INT;
     }
     if (name == "fsqrt" || name == "sin" || name == "cos" || name == "tan" ||
-        name == "asin" || name == "acos" || name == "atan" || 
+        name == "asin" || name == "acos" || name == "atan" ||
         name == "exp" || name == "log")
     {
-      if (args.size() != 1)
-      {
-        type_fail(venv, ctx, "'"+name+"' takes exactly one float parameter");
-      }
-      type_of(args[0]);
+      arity(1, "exactly one float parameter");
+      expect(args[0], dataflow_type::FLOAT, "'" + name + "' parameter");
       return dataflow_type::FLOAT;
     }
     type_fail(venv, ctx, "unknown function '" + name + "'");

@@ -320,61 +320,60 @@ public:
         false, resolve_variable(venv, ctx->IDENTIFIER(1)->getText(), ctx)};
   }
 
-  std::any visitFunctionCall(ChipsParser::FunctionCallContext *ctx) {
-    std::string name = ctx->IDENTIFIER()->getText();
-    std::vector<ChipsParser::C_exprContext *> args = ctx->c_expr();
+    std::any visitFunctionCall(ChipsParser::FunctionCallContext *ctx) {
+    const std::string name = ctx->IDENTIFIER()->getText();
+    const std::vector<ChipsParser::C_exprContext *> args = ctx->c_expr();
+    const auto arity = [&](std::size_t n, const std::string &what) {
+      if (args.size() != n)
+        type_fail(venv, ctx, "'" + name + "' takes " + what);
+    };
+
     if (name == "range" || name == "zeros" || name == "ones") {
-      if (args.size() != 1) {
-        type_fail(venv, ctx, "'" + name + "' takes exactly one int parameter");
-      }
+      if (args.empty())
+        type_fail(venv, ctx, "'" + name + "' takes at least one int parameter");
+      for (auto *a : args)
+        require(a, infer(a), dataflow_type::INT);
+      return input_constraint{false, dataflow_type::INT};
+    }
+    if (name == "random" || name == "randin01") {
+      arity(0, "no parameter");
+      return input_constraint{false, dataflow_type::FLOAT};
+    }
+    if (name == "isFresh" || name == "is_fresh") {
+      arity(1, "exactly one parameter");
+      infer(args[0]);
+      return input_constraint{false, dataflow_type::BOOL};
+    }
+    if (name == "min" || name == "max") {
+      arity(2, "exactly two parameters of the same numeric type");
+      const input_constraint operands = unify(ctx, infer(args[0]), infer(args[1]));
+      require_numeric(ctx, operands);
+      return operands;
+    }
+    if (name == "imin" || name == "imax" || name == "fmin" || name == "fmax") {
+      arity(2, "exactly two parameters");
+      const dataflow_type t = name[0] == 'i' ? dataflow_type::INT : dataflow_type::FLOAT;
+      require(args[0], infer(args[0]), t);
+      require(args[1], infer(args[1]), t);
+      return input_constraint{false, t};
+    }
+    if (name == "sqrt") {
+      arity(1, "exactly one numeric parameter");
+      const input_constraint operand = infer(args[0]);
+      require_numeric(ctx, operand);
+      return operand;
+    }
+    if (name == "isqrt") {
+      arity(1, "exactly one int parameter");
       require(args[0], infer(args[0]), dataflow_type::INT);
       return input_constraint{false, dataflow_type::INT};
     }
-    if (name == "randin01") {
-      if (!args.empty()) {
-        type_fail(venv, ctx, "'randin01' takes no parameter");
-      }
-      return input_constraint{false, dataflow_type::FLOAT};
-    }
-    if (name == "imin" || name == "imax") {
-      if (args.size()!= 2) {
-        type_fail(venv, ctx, "'imin/imax' function takes exactly 2 parameters");
-      }
-      return input_constraint{false, dataflow_type::INT};
-    }
-    if (name == "fmin" || name == "fmax") {
-      if (args.size()!= 2) {
-        type_fail(venv, ctx, "'fmin/fmax' function takes exactly 2 parameters");
-      }
-      return input_constraint{false, dataflow_type::FLOAT};
-    }
-    if (name == "isqrt") {
-      if (args.size()!= 1) {
-        type_fail(venv, ctx, "'isqrt' function takes exactly one int parameter");
-      }
-      return input_constraint{false, dataflow_type::INT};
-    }
-    if (name == "fsqrt") {
-      if (args.size()!= 1) {
-        type_fail(venv, ctx, "'fsqrt' function takes exactly one float parameter");
-      }
-      return input_constraint{false, dataflow_type::FLOAT};
-    }
-    if (name == "sin" || name == "cos" ||name == "tan" ||
-        name == "asin" ||name == "acos" || name == "atan" || 
+    if (name == "fsqrt" || name == "sin" || name == "cos" || name == "tan" ||
+        name == "asin" || name == "acos" || name == "atan" ||
         name == "exp" || name == "log") {
-      if (args.size()!= 1) {
-        type_fail(venv, ctx, "'"+name+"' functions take exactly one float parameter");
-      }
+      arity(1, "exactly one float parameter");
+      require(args[0], infer(args[0]), dataflow_type::FLOAT);
       return input_constraint{false, dataflow_type::FLOAT};
-    }
-    
-    if (name == "is_fresh") {
-      if (args.size() != 1) {
-        type_fail(venv, ctx, "'is_fresh' takes exactly one parameter");
-      }
-      infer(args[0]);
-      return input_constraint{false, dataflow_type::BOOL};
     }
     type_fail(venv, ctx, "unknown function '" + name + "'");
   }

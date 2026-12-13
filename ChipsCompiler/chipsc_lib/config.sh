@@ -11,6 +11,7 @@ ATL_TRANSFORMATION="$SCRIPT_DIR/FullCompileChain/ChipsModel2BipModel/transformat
 CPP_GENERATOR="$SCRIPT_DIR/FullCompileChain/Chips2Cpp/build/Chips2Cpp"
 BIPC="$SCRIPT_DIR/FullCompileChain/BipCompiler/distribution/build/bipc-latest/bin/bipc"
 BIP_SETENV="$SCRIPT_DIR/FullCompileChain/BipCompiler/distribution/setenv.sh"
+BIP_PRUNER="$SCRIPT_DIR/FullCompileChain/ChipsModel2BipModel/bipprune.sh"
 
 ROOT_COMPONENT="SYSTEM_COMPOUND"
 CPP_BASENAME="bip_importable"

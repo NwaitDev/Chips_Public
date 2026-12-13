@@ -332,6 +332,14 @@ void chips_ast2xmi_visitor::visit(probe_statement &node) {
   end_element();
 }
 
+void chips_ast2xmi_visitor::visit(fromfile_statement &node) {
+  begin_element("chips.statements.primitive", "fromfile", &node);
+  attribute("path", node.m_path);
+  attribute("mode", node.m_mode);
+  attribute("location", node.m_location);
+  end_element();
+}
+
 const std::map<std::string, std::string> &
 chips_ast2xmi_visitor::known_namespaces() {
   static const std::map<std::string, std::string> namespaces = {

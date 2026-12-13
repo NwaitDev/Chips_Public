@@ -1183,9 +1183,13 @@ std::any chips_ast_builder::visitContextualDeclaration(
 
 node_statement_variant
 to_node_statement(const primitive_statement_variant &statement) {
-  return std::visit([](auto *node) -> node_statement_variant
-                    { return node; },
-                    statement);
+  return std::visit([](auto *node) -> node_statement_variant{
+    if constexpr (std::is_same_v<decltype(node), primitive_statement<recurring_statement::FROMFILE> *>)
+      throw std::logic_error("fromfile cannot be used in a with section");
+    else
+      return node;
+  },
+  statement);
 }
 
 std::any chips_ast_builder::visitWithRegularStatement(
@@ -2165,6 +2169,33 @@ chips_ast_builder::visitStatementProbe(ChipsParser::StatementProbeContext *ctx) 
       static_cast<primitive_statement<recurring_statement::PROBE> *>(node))};
 }
 
+std::any
+chips_ast_builder::visitStatementFromFile(ChipsParser::StatementFromFileContext *ctx) {
+  VERBOSE_VISIT_ENTER
+  for (antlr4::tree::ParseTree *up = ctx->parent; up != nullptr; up = up->parent)
+  {
+    if (dynamic_cast<ChipsParser::With_sectionContext *>(up) != nullptr ||
+        dynamic_cast<ChipsParser::SystemContext *>(up) != nullptr)
+    {
+      semantic_fail(ctx, "fromfile can only be used in the init and then sections of a function");
+    }
+  }
+  resolve_variable(venv, ctx->IDENTIFIER()->getText(), ctx);
+  checker.check_suffixes(ctx->suffixes(0));
+  checker.check_suffixes(ctx->suffixes(1));
+  const auto unquote = [](const std::string &s) { return s.substr(1, s.size() - 2); };
+  const std::string mode = unquote(ctx->STRING(1)->getText());
+  if (mode != "ONCE" && mode != "LOOP" && mode != "TIMED")
+  {
+    semantic_fail(ctx, "unknown fromfile mode \"" + mode + "\", expected \"ONCE\", \"LOOP\" or \"TIMED\"");
+  }
+  std::string location =
+      std::to_string(line_of(ctx)) + ":" + std::to_string(col_of(ctx) + 1);
+  auto *node = make_node<fromfile_statement>(line_of(ctx), col_of(ctx),
+                                             unquote(ctx->STRING(0)->getText()), mode, location);
+  return std::vector<primitive_statement_variant>{primitive_statement_variant(
+      static_cast<primitive_statement<recurring_statement::FROMFILE> *>(node))};
+}
 
 std::any chips_ast_builder::visitC_loop_statement(
     ChipsParser::C_loop_statementContext *ctx) {

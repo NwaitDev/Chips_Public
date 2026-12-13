@@ -70,3 +70,45 @@ with_spinner() {
     trap - INT TERM
     return "$status"
 }
+
+render_build_progress() {
+    if [[ ! -t 1 ]]; then
+        cat
+        return
+    fi
+    local width=40 line partial="" pct=0 name="" filled bar empty max status t drawn=0 start=$SECONDS
+    local re='^\[ *([0-9]+)%\] (.*)$'
+    while :; do
+        IFS= read -r -t 0.2 line
+        status=$?
+        if (( status > 128 )); then
+            partial+=$line
+        elif (( status == 0 )); then
+            line=$partial$line
+            partial=""
+            if [[ $line =~ $re ]]; then
+                pct=${BASH_REMATCH[1]}
+                name=${BASH_REMATCH[2]}
+                [[ $name =~ ([^/[:space:]]+)\.(cpp|cc|c)\.o$ ]] && name=${BASH_REMATCH[1]}
+                name=${name##*__ChipsModel__}
+            fi
+        else
+            break
+        fi
+        max=$(( $(tput cols 2>/dev/null || echo 120) - 2 ))
+        (( max > 3 && ${#name} > max )) && name="${name:0:max-3}..."
+        filled=$(( pct * width / 100 ))
+        printf -v bar '%*s' "$filled" ''
+        printf -v empty '%*s' "$(( width - filled ))" ''
+        t=$(( SECONDS - start ))
+        (( drawn )) && printf '\033[1A\r'
+        printf '\033[K[%s%s] %3d%% %02d:%02d\n\033[K%s' "${bar// /#}" "${empty// /.}" "$pct" "$((t / 60))" "$((t % 60))" "$name"
+        drawn=1
+    done
+    (( drawn )) && printf '\r\033[K\033[1A\r\033[K'
+}
+
+with_build_progress() {
+    "$@" | render_build_progress
+    return "${PIPESTATUS[0]}"
+}

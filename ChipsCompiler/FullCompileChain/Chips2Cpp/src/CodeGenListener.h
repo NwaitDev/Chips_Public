@@ -162,7 +162,7 @@ private:
     std::string probeDir_ = "chips.probes";
     std::string translateProbe(ChipsParser::StatementProbeContext *ctx, int indent);
     std::string probeLocation(antlr4::ParserRuleContext *ctx) const;
-    static bool containsProbe(antlr4::tree::ParseTree *node);
+    static bool containsSimulationOnlyStatements(antlr4::tree::ParseTree *node);
     static void rejectProbes(antlr4::tree::ParseTree *node);
     static std::string probeParams(antlr4::tree::ParseTree *defCtx);
     std::vector<std::pair<int, std::string>> sourceSegments_;

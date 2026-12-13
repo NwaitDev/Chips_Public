@@ -1,0 +1,62 @@
+physical environment(sensor bool detect_light, sensor bool isVentilated) 
+with {}
+init {
+  float temperature = 50.;
+} 
+then {
+  if(isVentilated){
+    temperature = temperature - 0.5;
+    if( temperature < 25.){
+      temperature = 25.;
+    }
+  }
+} 
+-> actuator roomtemperature(temperature)
+
+
+physical fourPortsRouter(int user_defined_config = 0, sensor float temperature = 0.0)
+with {
+  // a channel definition
+  RJ45 A;
+  RJ45 B;
+  RJ45 C;
+  RJ45 D;
+  // contextual data
+  ctx int serial_num = 12345678;
+  ctx bool lock = false;
+}
+init {
+  bool[10] config_flags;
+  for index in range(10) {
+    config_flags[index] = false;
+  }
+}
+then {
+  if (!ctx.lock){
+    for i in range(10) {
+      config_flags[i] = (user_defined_config % 2 == 0);
+      user_defined_config = user_defined_config / 2;
+    }
+  }
+}
+-> actuator turnOnAirRefrigiration(temperature > 40.0)
+-> actuator LED(ctx.lock)
+
+physical fan(sensor bool isOn) 
+with {}
+init {} 
+then {}
+-> actuator ventilate(isOn)
+
+system{
+    fourPortsRouter fpr;
+    environment env;
+    fan f;
+
+    fpr.user_defined_config(15);
+    fpr.temperature(env.roomtemperature);
+    env.detect_light(fpr.LED);
+    env.isVentilated(f.ventilate);
+    f.isOn(fpr.turnOnAirRefrigiration);
+    
+}

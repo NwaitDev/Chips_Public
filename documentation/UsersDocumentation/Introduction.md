@@ -42,5 +42,5 @@ Hellooooo! So you want to learn about the Chips language... And maybe even use i
 
 ### Guides
 
-- [Design patterns](guides/design-patterns.md) (TODO) (Talk about Control Motifs and Reconfiguration)
+- [Design patterns](guides/design-patterns.md) (TODO)
 - [From Chips specifications to embedded code](guides/embedded-code-generation.md) (TODO)
