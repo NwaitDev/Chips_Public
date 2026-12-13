@@ -1720,13 +1720,26 @@ helper def : resolveSupportNode(memory : OclAny, obj : String, index : Integer, 
 		endif
 	endif;
 
+helper def : addDataflow(memory : OclAny, flows : Map(OclAny, OclAny), key : OclAny, connector : OclAny) : Map(OclAny, OclAny) =
+	if flows->containsKey(key) then
+		let a : OclAny = 'ATL transformation Error'.debug(
+			thisModule.instanceLabel(key.tcomp.unprotected(), key.tindex, memory.fblocks->get(key.tcomp).dimensions) + '.' + key.tparam.unprotected()
+			+ ' is fed twice by '
+			+ (if memory.fblocks->get(key.fcomp).oclIsUndefined() then key.fcomp.unprotected()
+			   else thisModule.instanceLabel(key.fcomp.unprotected(), key.findex, memory.fblocks->get(key.fcomp).dimensions) endif)
+			+ '.' + key.fparam.unprotected()) in
+		flows
+	else
+		flows->including(key, connector)
+	endif;
+
 helper def : ioKey(component : String, index : Integer, parameter : String) : String =
 	component + '#' + index.toString() + '#' + parameter;
 
 helper def : ccastRootIndex(memory : OclAny, key : OclAny) : Integer =
 	if memory.fblocks->get(key.root_function).instances->size() = 1 then 0 else key.root_index endif;
 
-helper def : ioUses(memory : OclAny, defs : Sequence(OclAny)) : TupleType(fed : Set(String), consumed : Set(String)) =
+helper def : ioUses(memory : OclAny, defs : Sequence(OclAny)) : TupleType(fed : Sequence(String), consumed : Sequence(String)) =
 	let flows : Sequence(OclAny) = memory.dataflows->getKeys()->asSequence() in
 	let casts : Sequence(OclAny) = memory.ccasts_map->getKeys()->asSequence() in
 	let roots : Sequence(TupleType(spread : Boolean, key : String)) =
@@ -1746,16 +1759,14 @@ helper def : ioUses(memory : OclAny, defs : Sequence(OclAny)) : TupleType(fed : 
 	Tuple{
 		fed = flows->collect(f | thisModule.ioKey(f.tcomp, f.tindex, f.tparam))
 			->union(roots->reject(r | r.spread)->collect(r | r.key))
-			->union(leaves->select(l | l.spread)->collect(l | l.key))
-			->asSet(),
+			->union(leaves->select(l | l.spread)->collect(l | l.key)),
 		consumed = flows->collect(f | thisModule.ioKey(f.fcomp, f.findex, f.fparam))
 			->union(roots->select(r | r.spread)->collect(r | r.key))
 			->union(leaves->reject(l | l.spread)->collect(l | l.key))
-			->asSet()
 	};
 
 helper def : ioErrors(memory : OclAny, defs : Sequence(OclAny)) : Sequence(String) =
-	let usages : TupleType(fed : Set(String), consumed : Set(String)) = thisModule.ioUses(memory, defs) in
+	let usages : TupleType(fed : Sequence(String), consumed : Sequence(String)) = thisModule.ioUses(memory, defs) in
 	memory.fblocks->getKeys()->asSequence()
 	->select(k | not memory.fblocks->get(k).ftype.oclIsUndefined())
 	->sortedBy(k | k)
@@ -1770,6 +1781,18 @@ helper def : ioErrors(memory : OclAny, defs : Sequence(OclAny)) : Sequence(Strin
 				fb.ftype.all_outputs
 					->select(o | not usages.consumed->includes(thisModule.ioKey(k, i, o.name)))
 					->collect(o | label + '.' + o.name.unprotected() + ' (output of ' + fb.ftype.name.unprotected() + ') is never consumed')
+			)
+			->union(
+				fb.ftype.all_inputs
+					->select(p | usages.fed->count(thisModule.ioKey(k, i, p.name)) > 1)
+					->collect(p | label + '.' + p.name.unprotected() + ' (input of ' + fb.ftype.name.unprotected() + ') is fed '
+						+ usages.fed->count(thisModule.ioKey(k, i, p.name)).toString() + ' times')
+			)
+			->union(
+				fb.ftype.all_outputs
+					->select(o | usages.consumed->count(thisModule.ioKey(k, i, o.name)) > 1)
+					->collect(o | label + '.' + o.name.unprotected() + ' (output of ' + fb.ftype.name.unprotected() + ') is plugged into '
+						+ usages.consumed->count(thisModule.ioKey(k, i, o.name)).toString() + ' inputs')
 			)
 		)
 	)->flatten();
@@ -10709,7 +10732,7 @@ helper context chips!"chips::statements::system::feeding_physical_int" def :
 					let findices : Sequence(Integer) = self.feeder.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(fdim) in
 					let tdim : Sequence(Integer) = self.eater.variable_expression.variable.dimensions->collect( e | e.evaluate(memory).value->get(0)) in
 					let tindices : Sequence(Integer) = self.eater.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(tdim) in
-					memory.dataflows->including(
+					thisModule.addDataflow(memory, memory.dataflows, 
 						Tuple{
 							fcomp= self.feeder.variable_expression.variable.name,
 							findex = findices,
@@ -10875,7 +10898,7 @@ helper context chips!"chips::statements::system::feeding_physical_float" def :
 					let findices : Sequence(Integer) = self.feeder.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(fdim) in
 					let tdim : Sequence(Integer) = self.eater.variable_expression.variable.dimensions->collect( e | e.evaluate(memory).value->get(0)) in
 					let tindices : Sequence(Integer) = self.eater.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(tdim) in
-					memory.dataflows->including(
+					thisModule.addDataflow(memory, memory.dataflows, 
 						Tuple{
 							fcomp= self.feeder.variable_expression.variable.name,
 							findex = findices,
@@ -11041,7 +11064,7 @@ helper context chips!"chips::statements::system::feeding_physical_bool" def :
 					let findices : Sequence(Integer) = self.feeder.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(fdim) in
 					let tdim : Sequence(Integer) = self.eater.variable_expression.variable.dimensions->collect( e | e.evaluate(memory).value->get(0)) in
 					let tindices : Sequence(Integer) = self.eater.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(tdim) in
-					memory.dataflows->including(
+					thisModule.addDataflow(memory, memory.dataflows, 
 						Tuple{
 							fcomp= self.feeder.variable_expression.variable.name,
 							findex = findices,
@@ -11254,7 +11277,7 @@ helper context chips!"chips::statements::system::feeding_logical_int" def :
 				dataflows = 
 					let tdim : Sequence(Integer) = self.eater.variable_expression.variable.dimensions->collect( e | e.evaluate(memory).value->get(0)) in
 					let tindices : Sequence(Integer) = self.eater.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(tdim) in
-					partial_next_mem.dataflows->including(
+					thisModule.addDataflow(partial_next_mem, partial_next_mem.dataflows, 
 					Tuple{
 						fcomp= name,
 						findex = 0,
@@ -11438,7 +11461,7 @@ helper context chips!"chips::statements::system::feeding_logical_float" def :
 				dataflows = 
 					let tdim : Sequence(Integer) = self.eater.variable_expression.variable.dimensions->collect( e | e.evaluate(memory).value->get(0)) in
 					let tindices : Sequence(Integer) = self.eater.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(tdim) in
-					partial_next_mem.dataflows->including(
+					thisModule.addDataflow(partial_next_mem, partial_next_mem.dataflows, 
 					Tuple{
 						fcomp= name,
 						findex = 0,
@@ -11622,7 +11645,7 @@ helper context chips!"chips::statements::system::feeding_logical_bool" def :
 				dataflows = 
 					let tdim : Sequence(Integer) = self.eater.variable_expression.variable.dimensions->collect( e | e.evaluate(memory).value->get(0)) in
 					let tindices : Sequence(Integer) = self.eater.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(tdim) in
-					partial_next_mem.dataflows->including(
+					thisModule.addDataflow(partial_next_mem, partial_next_mem.dataflows, 
 					Tuple{
 						fcomp= name,
 						findex = 0,
@@ -11757,7 +11780,7 @@ helper context chips!"chips::statements::system::feeding_logical_int" def :
 					let findices : Sequence(Integer) = self.feeder.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(fdim) in
 					let tdim : Sequence(Integer) = self.eater.variable_expression.variable.dimensions->collect( e | e.evaluate(memory).value->get(0)) in
 					let tindices : Sequence(Integer) = self.eater.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(tdim) in
-					memory.dataflows->including(
+					thisModule.addDataflow(memory, memory.dataflows, 
 						Tuple{
 							fcomp= self.feeder.variable_expression.variable.name,
 							findex = findices,
@@ -11913,7 +11936,7 @@ helper context chips!"chips::statements::system::feeding_logical_float" def :
 					let findices : Sequence(Integer) = self.feeder.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(fdim) in
 					let tdim : Sequence(Integer) = self.eater.variable_expression.variable.dimensions->collect( e | e.evaluate(memory).value->get(0)) in
 					let tindices : Sequence(Integer) = self.eater.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(tdim) in
-					memory.dataflows->including(
+					thisModule.addDataflow(memory, memory.dataflows, 
 						Tuple{
 							fcomp= self.feeder.variable_expression.variable.name,
 							findex = findices,
@@ -12069,7 +12092,7 @@ helper context chips!"chips::statements::system::feeding_logical_bool" def :
 					let findices : Sequence(Integer) = self.feeder.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(fdim) in
 					let tdim : Sequence(Integer) = self.eater.variable_expression.variable.dimensions->collect( e | e.evaluate(memory).value->get(0)) in
 					let tindices : Sequence(Integer) = self.eater.variable_expression.index->collect( i | i.evaluate(memory).value->get(0))->linearize(tdim) in
-					memory.dataflows->including(
+					thisModule.addDataflow(memory, memory.dataflows, 
 						Tuple{
 							fcomp= self.feeder.variable_expression.variable.name,
 							findex = findices,

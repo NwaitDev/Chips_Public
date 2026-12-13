@@ -56,8 +56,10 @@ instance.in_param((collectiveOp) other.output);
 
 - The output and the parameter must have the same type. Shapes are not checked at compile time: a shape difference stops the simulation when the value is received. (TO FIX SOMEDAY)
 - A `sensor` parameter must be fed by an `actuator` output, and an `actuator` output can only feed `sensor` parameters.
-- An output can only be plugged into one input parameter: dataflows are one-to-one. To send a value to several blocks, use a collective operation (second form, see [Collective operations](collectives.md)). The parser and the C++ generator do not reject an output plugged into two inputs. (TO FIX SOMEDAY)
-- Every parameter should be plugged or fed exactly once. The compiler does not check it: a parameter that is never fed keeps its block waiting forever. (SHOULD THROW AN ERROR SOMEDAY)
+- An output can only be plugged into one input parameter: dataflows are one-to-one. To send a value to several blocks, use a collective operation (second form, see [Collective operations](collectives.md)).
+- Every parameter must be plugged or fed exactly once, and every output must be plugged exactly once.
+
+These two rules are checked by the transformation to BIP, once the loops of the system section are expanded (see [Diagnostics](diagnostics.md)).
 
 ## Plugging channels
 

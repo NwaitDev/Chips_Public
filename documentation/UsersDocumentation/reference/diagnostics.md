@@ -57,6 +57,16 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `this statement is not allowed in the system section` | `ctx.x = ...`, `probe` or `fromfile` in the system section. | — |
 | `unsupported statement in definition '<D>'` / `unsupported statement in collective definition '<D>'` | A statement the C++ generator does not translate yet. | Report it to the Chips developers. |
 
+Errors of the transformation to BIP, reported once the loops of the system section are expanded:
+
+| Message | Cause |
+| --- | --- |
+| `<b>.<p> (input of <D>) is never fed` | A parameter neither fed nor plugged. |
+| `<b>.<o> (output of <D>) is never consumed` | An output plugged nowhere. |
+| `<b>.<p> (input of <D>) is fed n times` | A parameter fed or plugged several times. |
+| `<b>.<o> (output of <D>) is plugged into n inputs` | An output plugged into several parameters. |
+| `<b>.<p> is fed twice by <c>.<o>` | The same output plugged twice into the same parameter. |
+
 Every error found by the transformation to BIP stops the compilation, for example `a dimension of <x> cannot be computed statically`, `no node linked to <block> holds a contextual variable named <x>`, `Cannot plug (feeding) ... already connected` or `Duplicate channel / contextual with name "<x>" ignored`.
 
 ## Runtime errors
