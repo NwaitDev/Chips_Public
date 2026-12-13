@@ -307,54 +307,15 @@ CodeGenListener::ResolvedVariable CodeGenListener::resolveVariable(const std::st
     if (isLocalOfCurrentDef(name))
         return {name, name};
 
-    struct VariableKind
-    {
-        std::string suffix;
-        std::string kind;
-        bool (CodeGenListener::*check)(const std::string &) const;
-    };
-    static const std::vector<VariableKind> kinds{
-        {"_in", "parameter", &CodeGenListener::isParameterOfCurrentDef},
-        {"_ctx", "contextual variable", &CodeGenListener::isContextualOfCurrentDef},
-        {"_inner", "internal variable", &CodeGenListener::isInnerOfCurrentDef}};
+    const bool isParam = isParameterOfCurrentDef(name);
+    const bool isInner = isInnerOfCurrentDef(name);
 
-    std::vector<const VariableKind *> matches;
-    for (const auto &k : kinds)
-        if ((this->*k.check)(name))
-            matches.push_back(&k);
-
-    if (matches.size() == 1)
-        return {name, name + matches.front()->suffix};
-
-    if (matches.size() > 1)
-    {
-        std::string kindList;
-        std::string suffixedList;
-        for (std::size_t i = 0; i < matches.size(); ++i)
-        {
-            const std::string sep = i == 0 ? "" : (i + 1 == matches.size() ? " and " : ", ");
-            kindList += sep + "a " + matches[i]->kind;
-            suffixedList += sep + "'" + name + matches[i]->suffix + "'";
-        }
-        fail(where,
-            "'" + name + "' in '" + currentDefName() + "' is ambiguous: it is " + kindList +
-            "; write " + suffixedList + " to say which one is meant");
-    }
-
-    for (const auto &k : kinds)
-    {
-        if (name.size() <= k.suffix.size() ||
-            name.compare(name.size() - k.suffix.size(), k.suffix.size(), k.suffix) != 0)
-            continue;
-
-        const std::string base = name.substr(0, name.size() - k.suffix.size());
-        if ((this->*k.check)(base))
-            return {base, name};
-
-        fail(where,
-            "'" + name + "' in '" + currentDefName() + "' refers to a " + k.kind + " named '" + base +
-            "', but no " + k.kind + " with that name exists");
-    }
+    if (isParam && isInner)
+        fail(where, "'" + name + "' in '" + currentDefName() + "' is both a parameter and an internal variable; rename one of them");
+    if (isParam)
+        return {name, name + "_in"};
+    if (isInner)
+        return {name, name + "_inner"};
     return {name, name};
 }
 

@@ -89,6 +89,10 @@ class visitor_env {
         throw std::runtime_error("duplicate variable '" + name + "' in '" +
                                 m_current_def_name + "'");
     }
+    if (lookup_parameter(m_current_def_name, name).has_value()) {
+        throw std::runtime_error("variable '" + name + "' has the name of a parameter of '" +
+                                m_current_def_name + "'");
+    }
     m_scopes.back()[name] = type;
     }
 

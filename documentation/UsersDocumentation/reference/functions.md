@@ -59,9 +59,9 @@ A name refers, in this order of search, to:
 2. a variable declared in the `init` section (inner state);
 3. a parameter of the block.
 
-Contextuals are only reached with `ctx.name`, never with a bare name.
+Contextuals are only reached with `ctx.name`, never with a bare name, so a parameter or a variable can have the name of a contextual: `x` is the parameter or the variable, `ctx.x` the contextual.
 
-A variable cannot have the same name as a parameter. The parser accepts it, but the C++ generator stops with `'<name>' in '<block>' is ambiguous: it is a parameter and an internal variable; write '<name>_in' and '<name>_inner' to say which one is meant`. The suffixed names it suggests are rejected by the parser (`undeclared variable`), so the only fix is to rename one of them.
+A variable, including a loop variable, cannot have the same name as a parameter or a sensor of its block: the parser stops with `variable '<name>' has the name of a parameter of '<block>'`.
 
 ### Outputs
 

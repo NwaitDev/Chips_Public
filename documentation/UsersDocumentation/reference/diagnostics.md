@@ -26,7 +26,7 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `cannot cast to bool` / `cast needs a numeric operand` | Cast to or from `bool`. | Use a comparison: `x != 0`. |
 | `undeclared variable '<x>'` | Unknown name, a contextual used without `ctx.`, or a name suffixed with `_in`, `_inner` or `_ctx`. | Declare it, or write `ctx.x`. |
 | `duplicate variable '<x>' in '<block>'` | Same name declared twice in one scope, including an `init` variable redeclared in `then`. | Rename, or assign instead of declaring. |
-| `'<x>' in '<block>' is ambiguous: it is a parameter and an internal variable ...` | A variable has the name of a parameter. | Rename one of them. |
+| `variable '<x>' has the name of a parameter of '<block>'` | A variable, including a loop variable, has the name of a parameter or a sensor of its block. | Rename the variable. |
 | `'ctx.<x>' cannot be used in the init section of a function` | Contextual in `init`. | Move it to `then`. |
 | `contextual variable '<x>' is ambiguous, it is declared in nodes ...` | `ctx.x` in a logical block, with `x` declared by several node definitions. | Give the contextuals different names. |
 | `contextual variable '<x>' is assigned in collective definition ...` | `ctx.x = ...` in a collective operation. | Write contextuals from a block. |
