@@ -1,6 +1,6 @@
 # 5. Handling data in a simulation context
 
-`probe` and `fromfile` are debugging statements: they only make sense when simulating components behaviours.
+`probe` and `fromfile` are debugging statements: they only make sense when simulating components behaviours. A model meant to be deployed must not contain any `fromfile` statement.
 Both can only be used in the `init` and `then` sections of a function.
 
 ## Observing with `probe`

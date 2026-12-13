@@ -38,6 +38,8 @@ TODO: what `cppHeaderAutoInclude.hpp` provides:
 
 ## `fromfile`
 
+`fromfile` is a simulation and test feature: code generated for a real target must never contain it (see [Walkthrough](Walkthrough.md#simulation-only-statements)).
+
 TODO: how `fromfile` is translated:
 
 - Relative paths are resolved at compile time from the `.chips` file containing the statement (`fromFilePath`).
