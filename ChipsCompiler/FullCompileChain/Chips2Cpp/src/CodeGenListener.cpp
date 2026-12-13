@@ -665,7 +665,7 @@ std::string CodeGenListener::translateLoop(ChipsParser::Loop_statementContext *c
             source += "[" + translateExpr(idx) + "]";
         }
 
-        oss << pad << "for (auto " << varName << " : " << source << ")\n";
+        oss << pad << "for (auto " << varName << " : chips_iterable(" << source << "))\n";
         oss << pad << "{\n";
         oss << translateStatements(ctx->statement(), indent + 4, true);
         oss << pad << "}\n";
@@ -696,7 +696,7 @@ std::string CodeGenListener::translateLoop(ChipsParser::Loop_statementContext *c
 
         oss << pad << "{\n";
         oss << pad << "    auto " << iterableName << " = " << source << "(" << argList << ")" + indices + ";\n";
-        oss << pad << "    for(chips_int "+genVar+"{0}; "+genVar+" < " + iterableName + ".size(); "+genVar+" = "+genVar+"+chips_int{1}) {\n";
+        oss << pad << "    for (chips_int " + genVar + " : " + iterableName + ") {\n";
         oss << translateStatements(ctx->statement(), indent + 8, true);
         oss << pad << "    }\n";
         oss << pad << "}\n";
@@ -1507,7 +1507,7 @@ std::string CodeGenListener::translateCLoop(ChipsParser::C_loop_statementContext
             source += "[" + translateCStoplessExpr(idx) + "]";
         }
 
-        oss << pad << "for (auto " << varName << " : " << source << ")\n";
+        oss << pad << "for (auto " << varName << " : chips_iterable(" << source << "))\n";
         oss << pad << "{\n";
         oss << translateCStatements(ctx->c_statement(), indent + 4);
         oss << pad << "}\n";
@@ -1535,7 +1535,7 @@ std::string CodeGenListener::translateCLoop(ChipsParser::C_loop_statementContext
 
         oss << pad << "{\n";
         oss << pad << "    auto " << iterableName << " = " << source << "(" << argList << ")" + indices + ";\n";
-        oss << pad << "    for(chips_int "+genVar+"{0}; "+genVar+" < " + iterableName + ".size(); "+genVar+" = "+genVar+"+chips_int{1}) {\n";
+        oss << pad << "    for (chips_int " + genVar + " : " + iterableName + ") {\n";
         oss << translateCStatements(ctx->c_statement(), indent + 8);
         oss << pad << "    }\n";
         oss << pad << "}\n";

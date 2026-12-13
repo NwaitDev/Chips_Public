@@ -363,6 +363,8 @@ private:
             return nxt;
         }
 
+        chips<T> materialize() const { return *this; }
+
         operator chips<T>() const {
             if (parent_->absent_)
                 return *parent_;
@@ -534,7 +536,7 @@ public:
 
         
         chips operator*() const {
-            return (*parent_)[std::vector<int>{static_cast<int>(idx_)}];
+            return static_cast<const chips&>(*parent_)[chips<int>{static_cast<int>(idx_)}];
         }
     };
     
@@ -562,7 +564,7 @@ public:
         bool operator!=(const const_slice_iterator& o) const { return !(*this == o); }
 
         chips operator*() const {
-            return (*parent_)[std::vector<int>{static_cast<int>(idx_)}];
+            return static_cast<const chips&>(*parent_)[chips<int>{static_cast<int>(idx_)}];
         }
     };
 
@@ -1064,6 +1066,12 @@ operator>=(const chips<U> &lhs, const chips<U> &rhs)
 }
 
 /*-----------------------  convenient type aliases  -----------------------*/
+
+template <typename T>
+const chips<T>& chips_iterable(const chips<T>& c) { return c; }
+
+template <typename P>
+auto chips_iterable(const P& p) -> decltype(p.materialize()) { return p.materialize(); }
 
 using chips_int = chips<int>;
 using chips_bool = chips<bool>;
