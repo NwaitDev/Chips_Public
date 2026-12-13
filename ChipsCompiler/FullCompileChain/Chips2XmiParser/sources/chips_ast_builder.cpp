@@ -709,6 +709,10 @@ std::any
 chips_ast_builder::visitObject_def(ChipsParser::Object_defContext *ctx) {
   VERBOSE_VISIT_ENTER
   venv.m_current_def_name = ctx->IDENTIFIER()->getText();
+  if (venv.name_is_defined(venv.m_current_def_name))
+  {
+    semantic_fail(ctx, "'" + venv.m_current_def_name + "' is already defined");
+  }
   visitor_env::scope_guard object_scope(venv);
   with_section with =
       std::any_cast<with_section>(ctx->with_section()->accept(this));
@@ -856,6 +860,10 @@ std::any chips_ast_builder::visitCollective_op_def(ChipsParser::Collective_op_de
   {
     semantic_fail(signature, "node '" + support_name + "' is not defined before this point");
   }
+  if (venv.name_is_defined(name))
+  {
+    semantic_fail(signature, "'" + name + "' is already defined");
+  }
   venv.m_current_def_name = name;
   venv.m_support_name = support_name;
   visitor_env::scope_guard function_scope(venv);
@@ -869,6 +877,7 @@ std::any chips_ast_builder::visitCollective_op_def(ChipsParser::Collective_op_de
     accumulators.push_back(std::any_cast<collective_parameter_variant>(decl->accept(this)));
   }
   accumulator_definition accumulator(line_of(signature), col_of(signature), accumulators);
+  venv.m_input_forbidden = type == collective_function_type::SPREAD;
 
   collectiveops_section operations(line, column);
   for (ChipsParser::C_statementContext *stmt : ctx->c_statement())
@@ -910,6 +919,7 @@ std::any chips_ast_builder::visitCollective_op_def(ChipsParser::Collective_op_de
   auto *function = make_node<collective_function_definition>(
       line, column, name, type, accumulator, support, operations, target, default_out, channeled);
   venv.declare_collective(name, function);
+  venv.m_input_forbidden = false;
   venv.m_support_name.clear();
   return definition_variant(function);
 }
@@ -962,6 +972,10 @@ std::any chips_ast_builder::visitL_function_def(
     ChipsParser::L_function_defContext *ctx) {
   VERBOSE_VISIT_ENTER
   venv.m_current_def_name = ctx->IDENTIFIER()->getText();
+  if (venv.name_is_defined(venv.m_current_def_name))
+  {
+    semantic_fail(ctx, "'" + venv.m_current_def_name + "' is already defined");
+  }
   visitor_env::scope_guard function_scope(venv);
   venv.m_in_logical = true;
 
@@ -1029,6 +1043,10 @@ std::any chips_ast_builder::visitP_function_def(
     ChipsParser::P_function_defContext *ctx) {
   VERBOSE_VISIT_ENTER
   venv.m_current_def_name = std::string(ctx->IDENTIFIER()->getText());
+  if (venv.name_is_defined(venv.m_current_def_name))
+  {
+    semantic_fail(ctx, "'" + venv.m_current_def_name + "' is already defined");
+  }
   visitor_env::scope_guard function_scope(venv);
 
   std::vector<function_parameter_variant> parameters{};
@@ -1703,6 +1721,10 @@ std::any chips_ast_builder::visitStop(ChipsParser::StopContext *ctx) {
 
 std::any chips_ast_builder::visitINPUT(ChipsParser::INPUTContext *ctx) {
   VERBOSE_VISIT_ENTER
+  if (venv.m_input_forbidden)
+  {
+    semantic_fail(ctx, "in a spread, 'input' can only be used in the initial values of the accumulator");
+  }
   auto *node = make_node<input>(line_of(ctx), col_of(ctx));
   return by_type(venv.expected_type_for_input.value_or(dataflow_type::INT), [&](auto t)
                  {

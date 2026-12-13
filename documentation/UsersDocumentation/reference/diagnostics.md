@@ -22,11 +22,12 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `operands must have the same type, got int and bool` | A comparison combined with `&&` or `\|\|` without parentheses (`a < 3 && b > 1`), or operands of different types. | Parenthesize each comparison; cast `int`/`float` operands. |
 | `operands must have the same type, got float and int` | Mixing `int` and `float` (`x + 1` with `x` a `float`). | Write `1.0`, or cast: `(float) n`. |
 | `numeric operands expected, got bool` | Arithmetic or ordering on `bool` values. | Use `&&`, `\|\|`, `!`. |
+| `numeric operand expected, got bool` | Unary `-` on a `bool` value. | Use `!`. |
 | `modulo needs int operands` | `%` on `float` values. | Cast to `int`. |
 | `cannot cast to bool` / `cast needs a numeric operand` | Cast to or from `bool`. | Use a comparison: `x != 0`. |
 | `undeclared variable '<x>'` | Unknown name, a contextual used without `ctx.`, or a name suffixed with `_in`, `_inner` or `_ctx`. | Declare it, or write `ctx.x`. |
 | `duplicate variable '<x>' in '<block>'` | Same name declared twice in one scope, including an `init` variable redeclared in `then`. | Rename, or assign instead of declaring. |
-| `'<x>' in '<block>' is ambiguous: it is a parameter and an internal variable ...` | A variable has the name of a parameter. | Rename one of them. |
+| `variable '<x>' has the name of a parameter of '<block>'` | A variable, including a loop variable, has the name of a parameter or a sensor of its block. | Rename the variable. |
 | `'ctx.<x>' cannot be used in the init section of a function` | Contextual in `init`. | Move it to `then`. |
 | `contextual variable '<x>' is ambiguous, it is declared in nodes ...` | `ctx.x` in a logical block, with `x` declared by several node definitions. | Give the contextuals different names. |
 | `contextual variable '<x>' is assigned in collective definition ...` | `ctx.x = ...` in a collective operation. | Write contextuals from a block. |
@@ -37,7 +38,8 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `probe can only be used in the init and then sections of a function` | `probe` in a with section, a collective or the system section. | — |
 | `fromfile can only be used in the init and then sections of a function` | Same for `fromfile`. | — |
 | `output '<o>' has several expressions, Chips 1.1 allows one` | `-> out(a, b)` in a block. | One expression per output. |
-| `duplicate output / parameter / sensor / actuator '<n>'` | Two outputs or parameters with the same name. Also reported when two blocks have the same name. | Rename. |
+| `duplicate output / parameter / sensor / actuator '<n>'` | Two outputs or parameters with the same name. | Rename. |
+| `'<name>' is already defined` | Two definitions (logical, physical, object or collective operation) with the same name. | Rename one of them. |
 | `definition '<D>' is not defined` | Instance of an unknown or later-defined block. | Define it before the system section. |
 | `block '<b>' is not declared` | Unknown instance in the system section. | Declare the instance first. |
 | `'<p>' is neither a parameter nor a channel of '<D>'` | Feeding a name the block does not have. | — |
@@ -52,6 +54,7 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `default output is unreachable: every channel of node '<N>' already has an output` | `-> default` with every channel already covered. | Remove it. |
 | `output for '<x>' provides n expression(s), expected m (or a single stop) ...` | Output with the wrong number of expressions. | One per accumulator variable. |
 | `conflicting types inferred for 'input' ...` | `input` used with different types in one operation. | — |
+| `in a spread, 'input' can only be used in the initial values of the accumulator` | `input` in the body or the outputs of a `spread`. | Copy it into an accumulator variable: `spread (int d = input) ...`, then use `d`. |
 | `this statement is not allowed in the system section` | `ctx.x = ...`, `probe` or `fromfile` in the system section. | — |
 | `unsupported statement in definition '<D>'` / `unsupported statement in collective definition '<D>'` | A statement the C++ generator does not translate yet. | Report it to the Chips developers. |
 
@@ -72,5 +75,5 @@ A runtime error points at the statement that raised it. In a collective operatio
 | `chips_fromfile: ...: no more lines to read` | `ONCE` read past the last line. | Use `LOOP`, or add lines. |
 | `chips_fromfile: ...` (other) | See [Statements](statements.md#fromfile). | — |
 | `chips_probe: cannot open '<path>'` | Probe folder not writable. | — |
-| Segmentation fault | `==`, `!=` or unary `-` on `bool` values. | Avoid them (see [Expressions](expressions.md)). |
+| `chips_any <operator> : unsupported underlying type(s)` | An operator applied at runtime to values whose type the generator could not infer (`chips_any`), and which the operator does not support for that type. | Report it: the type checker should have rejected the expression. |
 | The simulation stops early, nothing is probed | Deadlock: a block waits for an input that never comes (unfed parameter, loop of blocks without default values). | Feed every parameter; give default values to the parameters of one block in each loop. |

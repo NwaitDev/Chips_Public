@@ -1,0 +1,89 @@
+object Cell with {
+    PORT left;
+    PORT right;
+}
+
+logical Generators(int n)
+init {
+    int[4] arr = range(4);
+    int[2][3] mat = range(2, 3);
+} then {
+    int sumRange = 0;
+    int sumOnes = 0;
+    int sumZeros = 0;
+    int sumRangeN = 0;
+    int sumArray = 0;
+    int rowCount = 0;
+    int sumRow = 0;
+    for i in range(4) {
+        sumRange = sumRange + i;
+    }
+    for i in ones(4) {
+        sumOnes = sumOnes + i;
+    }
+    for i in zeros(4) {
+        sumZeros = sumZeros + i;
+    }
+    for i in range(n) {
+        sumRangeN = sumRangeN + i;
+    }
+    for x in arr {
+        sumArray = sumArray + x;
+    }
+    for row in mat {
+        rowCount = rowCount + 1;
+    }
+    for x in mat[1] {
+        sumRow = sumRow + x;
+    }
+    probe(sumRange);
+    probe(sumOnes);
+    probe(sumZeros);
+    probe(sumRangeN);
+    probe(sumArray);
+    probe(rowCount);
+    probe(sumRow);
+}
+
+logical Source(int v) init {} then {} -> out(v)
+
+logical Show(int value) init {} then {
+    probe(value);
+}
+
+collect (int s = 0) LoopSum among Cell {
+    for i in range(3) {
+        s = s + i;
+    }
+    for i in ones(3) {
+        s = s + i;
+    }
+    for i in zeros(3) {
+        s = s + i;
+    }
+} ->@(s) ->default(s)
+
+system {
+    Generators[3] gens;
+    for i in range(3) {
+        gens[i].n(i + 2);
+    }
+
+    Source[2] sources;
+    for k in zeros(1) {
+        sources[k].v(10);
+    }
+    for k in ones(1) {
+        sources[k].v(20);
+    }
+
+    Cell[2] cells;
+    cells[0].right(cells[1].left);
+    cells[1].left(cells[0].right);
+    link sources[0] to cells[0];
+
+    Show[2] shows;
+    link shows[0] to cells[1];
+    shows[0].value((LoopSum) sources[0].out);
+    shows[1].value(sources[1].out);
+}

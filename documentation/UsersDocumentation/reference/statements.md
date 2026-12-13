@@ -15,7 +15,7 @@ Scope:
 - A variable declared directly in a `then` section exists for one tick only.
 - A variable declared in the body of a loop or an `if` only exists in that body.
 - `init` and `then` share their names: declaring in `then` a variable with the name of an `init` variable is an error (`duplicate variable`).
-- A variable cannot have the name of a parameter of its block. The parser accepts it, but the C++ generator reports it as ambiguous (see [Functional blocks](functions.md)).
+- A variable cannot have the name of a parameter of its block (`variable '<x>' has the name of a parameter of '<block>'`, see [Functional blocks](functions.md)).
 
 ## Assignments
 

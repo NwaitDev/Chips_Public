@@ -59,6 +59,7 @@ class visitor_env {
     std::vector<input*> m_collective_inputs;
     std::optional<dataflow_type> expected_type_for_input = std::nullopt;
     bool m_system_reached = false;
+    bool m_input_forbidden = false;
     std::vector<std::unordered_map<std::string, std::pair<block_type, std::string>>> m_block_scopes;
     std::vector<node_scope> m_block_node_scopes;
 
@@ -76,6 +77,7 @@ class visitor_env {
 
 
     bool definition_exists(const std::string& name) const;
+    bool name_is_defined(const std::string& name) const;
 
 
     template <dataflow_type type> 
@@ -86,6 +88,10 @@ class visitor_env {
     }
     if (m_scopes.back().find(name) != m_scopes.back().end()) {
         throw std::runtime_error("duplicate variable '" + name + "' in '" +
+                                m_current_def_name + "'");
+    }
+    if (lookup_parameter(m_current_def_name, name).has_value()) {
+        throw std::runtime_error("variable '" + name + "' has the name of a parameter of '" +
                                 m_current_def_name + "'");
     }
     m_scopes.back()[name] = type;

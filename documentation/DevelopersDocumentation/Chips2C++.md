@@ -12,6 +12,7 @@ Chips2Cpp writes `bip_importable.hpp/.cpp`: the C++ bodies of the components' fu
 
 - `src/main.cpp` parses the file, walks it with `CodeGenListener`, and prepends the runtime header (`cppHeaderAutoInclude.hpp`) to the generated header.
 - `src/CodeGenListener.cpp` has one `translate*` function per construct (loops, ifs, assignments, contextual assignments, expressions). A statement with no translation is copied verbatim and reported as `unhandled:`.
+- Loops: `for x in array` becomes `for (auto x : chips_iterable(array))`, where `chips_iterable` turns an indexed array (a `slice_proxy`) into a `chips<T>`, so that `x` is always a `chips<T>`. `for i in range(n)` (or `zeros`, `ones`) stores the generated array in a temporary and iterates over its values, as the ATL transformation does in the system section.
 - `probe(expr);` becomes `chips_probe(instance, ticks, "<function>_l<line>c<col>", "file:line:col", "<expr text>", value)`, which appends `tick,value` to `<probe dir>/<function>_l<line>c<col>_<instance>.csv`. Probes are only allowed in the `init` and `then` sections of a function.
 
 ## Generated function interface

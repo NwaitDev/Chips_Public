@@ -307,54 +307,15 @@ CodeGenListener::ResolvedVariable CodeGenListener::resolveVariable(const std::st
     if (isLocalOfCurrentDef(name))
         return {name, name};
 
-    struct VariableKind
-    {
-        std::string suffix;
-        std::string kind;
-        bool (CodeGenListener::*check)(const std::string &) const;
-    };
-    static const std::vector<VariableKind> kinds{
-        {"_in", "parameter", &CodeGenListener::isParameterOfCurrentDef},
-        {"_ctx", "contextual variable", &CodeGenListener::isContextualOfCurrentDef},
-        {"_inner", "internal variable", &CodeGenListener::isInnerOfCurrentDef}};
+    const bool isParam = isParameterOfCurrentDef(name);
+    const bool isInner = isInnerOfCurrentDef(name);
 
-    std::vector<const VariableKind *> matches;
-    for (const auto &k : kinds)
-        if ((this->*k.check)(name))
-            matches.push_back(&k);
-
-    if (matches.size() == 1)
-        return {name, name + matches.front()->suffix};
-
-    if (matches.size() > 1)
-    {
-        std::string kindList;
-        std::string suffixedList;
-        for (std::size_t i = 0; i < matches.size(); ++i)
-        {
-            const std::string sep = i == 0 ? "" : (i + 1 == matches.size() ? " and " : ", ");
-            kindList += sep + "a " + matches[i]->kind;
-            suffixedList += sep + "'" + name + matches[i]->suffix + "'";
-        }
-        fail(where,
-            "'" + name + "' in '" + currentDefName() + "' is ambiguous: it is " + kindList +
-            "; write " + suffixedList + " to say which one is meant");
-    }
-
-    for (const auto &k : kinds)
-    {
-        if (name.size() <= k.suffix.size() ||
-            name.compare(name.size() - k.suffix.size(), k.suffix.size(), k.suffix) != 0)
-            continue;
-
-        const std::string base = name.substr(0, name.size() - k.suffix.size());
-        if ((this->*k.check)(base))
-            return {base, name};
-
-        fail(where,
-            "'" + name + "' in '" + currentDefName() + "' refers to a " + k.kind + " named '" + base +
-            "', but no " + k.kind + " with that name exists");
-    }
+    if (isParam && isInner)
+        fail(where, "'" + name + "' in '" + currentDefName() + "' is both a parameter and an internal variable; rename one of them");
+    if (isParam)
+        return {name, name + "_in"};
+    if (isInner)
+        return {name, name + "_inner"};
     return {name, name};
 }
 
@@ -704,7 +665,7 @@ std::string CodeGenListener::translateLoop(ChipsParser::Loop_statementContext *c
             source += "[" + translateExpr(idx) + "]";
         }
 
-        oss << pad << "for (auto " << varName << " : " << source << ")\n";
+        oss << pad << "for (auto " << varName << " : chips_iterable(" << source << "))\n";
         oss << pad << "{\n";
         oss << translateStatements(ctx->statement(), indent + 4, true);
         oss << pad << "}\n";
@@ -735,7 +696,7 @@ std::string CodeGenListener::translateLoop(ChipsParser::Loop_statementContext *c
 
         oss << pad << "{\n";
         oss << pad << "    auto " << iterableName << " = " << source << "(" << argList << ")" + indices + ";\n";
-        oss << pad << "    for(chips_int "+genVar+"{0}; "+genVar+" < " + iterableName + ".size(); "+genVar+" = "+genVar+"+chips_int{1}) {\n";
+        oss << pad << "    for (chips_int " + genVar + " : " + iterableName + ") {\n";
         oss << translateStatements(ctx->statement(), indent + 8, true);
         oss << pad << "    }\n";
         oss << pad << "}\n";
@@ -1546,7 +1507,7 @@ std::string CodeGenListener::translateCLoop(ChipsParser::C_loop_statementContext
             source += "[" + translateCStoplessExpr(idx) + "]";
         }
 
-        oss << pad << "for (auto " << varName << " : " << source << ")\n";
+        oss << pad << "for (auto " << varName << " : chips_iterable(" << source << "))\n";
         oss << pad << "{\n";
         oss << translateCStatements(ctx->c_statement(), indent + 4);
         oss << pad << "}\n";
@@ -1574,7 +1535,7 @@ std::string CodeGenListener::translateCLoop(ChipsParser::C_loop_statementContext
 
         oss << pad << "{\n";
         oss << pad << "    auto " << iterableName << " = " << source << "(" << argList << ")" + indices + ";\n";
-        oss << pad << "    for(chips_int "+genVar+"{0}; "+genVar+" < " + iterableName + ".size(); "+genVar+" = "+genVar+"+chips_int{1}) {\n";
+        oss << pad << "    for (chips_int " + genVar + " : " + iterableName + ") {\n";
         oss << translateCStatements(ctx->c_statement(), indent + 8);
         oss << pad << "    }\n";
         oss << pad << "}\n";
@@ -2601,6 +2562,16 @@ void CodeGenListener::exitCollective_op_def(ChipsParser::Collective_op_defContex
     current_def = ctx;
     emitAggregateStructIfNeeded(ctx);
     const bool isCollect = !isSpreadOp(ctx);
+
+    if (!isCollect)
+    {
+        std::vector<ChipsParser::INPUTContext *> all, allowed;
+        collectInputContexts(ctx, all);
+        collectInputContexts(ctx->c_signature(), allowed);
+        for (auto *inp : all)
+            if (std::find(allowed.begin(), allowed.end(), inp) == allowed.end())
+                fail(inp, "in a spread, 'input' can only be used in the initial values of the accumulator");
+    }
 
     const std::string funcName = collectiveFunctionName(ctx);
     const std::string params = extractParameters(ctx);

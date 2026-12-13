@@ -1311,10 +1311,10 @@ helper context chips!collective_statement def: extract_input_type() : Sequence(S
 		Sequence{}
 	endif endif endif endif endif endif;
 
-helper context Sequence(chips!collective_statement) def : extract_input_type() : String =
+helper context Sequence(chips!collective_statement) def : extract_input_type(extra : Sequence(String)) : String =
 	let accccc : TupleType(possible_type:String, error:Boolean) =
 		self->iterate(
-			stt ; type : Sequence(String) = Sequence{} | 
+			stt ; type : Sequence(String) = extra | 
 			type->union(stt->extract_input_type())
 		)->iterate(
 			typename ; accu : TupleType(possible_type:String, error:Boolean) = Tuple{possible_type='any', error=false} |
@@ -1627,7 +1627,26 @@ helper context chips!collective_function_definition def : orderedCollectiveConte
 	self->collective_all_contextuals()->sortedBy(t | t.name);
 
 helper context chips!collective_function_definition def : inputType() : String =
-	self.operations.statements->extract_input_type();
+	self.operations.statements->extract_input_type(self.outputsInputTypes());
+
+helper context chips!collective_function_definition def : outputsInputTypes() : Sequence(String) =
+	self.target_output.expression->iterate(e ; acc : Sequence(String) = Sequence{} |
+		acc->union(e->extract_input_type_in_rvalue('any'))
+	)->union(
+		self.channeled_output->asSequence()->iterate(o ; acc : Sequence(String) = Sequence{} |
+			acc->union(self.accumulatorExpressionsInputTypes(o.accumulator_expressions))
+		)
+	)->union(
+		if self.default_output.oclIsUndefined() then Sequence{}
+		else self.accumulatorExpressionsInputTypes(self.default_output.accumulator_expressions)
+		endif
+	);
+
+helper context chips!collective_function_definition def : accumulatorExpressionsInputTypes(exprs : Sequence(OclAny)) : Sequence(String) =
+	let accTypes : Sequence(String) = self.getAccumulatorSig()->collect(p | p.type) in
+	exprs->iterate(e ; acc : Sequence(String) = Sequence{} |
+		acc->union(e->extract_input_type_in_rvalue(accTypes->at(exprs->indexOf(e))))
+	);
 
 helper context chips!collective_function_definition def : sortedChannels() : Sequence(String) =
 	thisModule.getNodeData(self.support_object).channels->getKeys()->asSequence()->sortedBy(c | c);
