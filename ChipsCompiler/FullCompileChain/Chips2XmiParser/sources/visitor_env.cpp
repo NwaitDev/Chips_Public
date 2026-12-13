@@ -219,6 +219,11 @@ bool visitor_env::definition_exists(const std::string &name) const
   return m_logicals.count(name) > 0 || m_physicals.count(name) > 0 || m_objects.count(name) > 0;
 }
 
+bool visitor_env::name_is_defined(const std::string &name) const
+{
+  return definition_exists(name) || m_collectives.count(name) > 0;
+}
+
 void visitor_env::declare_definition(const std::string &name, logical_definition *definition)
 {
   if (definition_exists(name))

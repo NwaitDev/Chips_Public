@@ -76,6 +76,7 @@ class visitor_env {
 
 
     bool definition_exists(const std::string& name) const;
+    bool name_is_defined(const std::string& name) const;
 
 
     template <dataflow_type type> 

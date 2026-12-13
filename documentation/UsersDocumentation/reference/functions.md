@@ -17,7 +17,7 @@ The distinction enables automatic generation of code for real-world implementati
 
 If you only want to describe programs synchronously, or simulate the systems you design, logical blocks are enough.
 
-A block must be defined before it is used in the system section, and two definitions cannot have the same name.
+A block must be defined before it is used in the system section. Two definitions (logical, physical, object or collective operation) cannot have the same name: the second one is rejected with `'<name>' is already defined`.
 
 ## Logical blocks
 
