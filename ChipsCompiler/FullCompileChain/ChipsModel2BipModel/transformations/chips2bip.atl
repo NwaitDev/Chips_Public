@@ -1218,7 +1218,7 @@ helper context OclAny def : shortForTypeDeductionUnaryOp(operandtype:String) : S
 	if self.operand->oclIsTypeOf(chips!input_kw) then 
 		Sequence{operandtype}
 	else
-		self.operand->extract_input_type()
+		self.operand->extract_input_type_in_rvalue(operandtype)
 	endif;
 
 helper context OclAny def : shortForTypeDeductionBinaryOp(operandtype:String) : Sequence(String) =
