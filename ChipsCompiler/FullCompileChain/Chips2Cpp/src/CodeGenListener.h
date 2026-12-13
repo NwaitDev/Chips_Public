@@ -125,17 +125,11 @@ private:
 
     std::string chipsTypeFor(ChipsParser::Df_typeContext *typeCtx);
     std::string chipsTypeFor(ChipsParser::ExprContext *ctx);
-    std::string chipsTypeFor(ChipsParser::Expr0Context *ctx);
-    std::string chipsTypeFor(ChipsParser::Expr01Context *ctx);
-    std::string chipsTypeFor(ChipsParser::Expr1Context *ctx);
-    std::string chipsTypeFor(ChipsParser::Expr2Context *ctx);
+    std::string chipsTypeFor(ChipsParser::PrimaryContext *ctx);
 
     std::string chipsTypeFor(ChipsParser::C_exprContext *ctx);
     std::string chipsTypeFor(ChipsParser::C_stopless_exprContext *ctx);
-    std::string chipsTypeFor(ChipsParser::C_stopless_expr0Context *ctx);
-    std::string chipsTypeFor(ChipsParser::C_stopless_expr01Context *ctx);
-    std::string chipsTypeFor(ChipsParser::C_stopless_expr1Context *ctx);
-    std::string chipsTypeFor(ChipsParser::C_stopless_expr2Context *ctx);
+    std::string chipsTypeFor(ChipsParser::C_primaryContext *ctx);
 
     std::map<ChipsParser::Collective_op_defContext*, std::string> inputTypeCache_;
 
@@ -184,10 +178,7 @@ private:
     std::string translateCLhsSuffixes(ChipsParser::C_suffixesContext *s);
     std::string translateFunction(ChipsParser::FunctionContext *ctx);
     std::string translateExpr(ChipsParser::ExprContext* ctx);
-    std::string translateExpr0(ChipsParser::Expr0Context* ctx);
-    std::string translateExpr01(ChipsParser::Expr01Context* ctx);
-    std::string translateExpr1(ChipsParser::Expr1Context* ctx);
-    std::string translateExpr2(ChipsParser::Expr2Context* ctx);
+    std::string translatePrimary(ChipsParser::PrimaryContext* ctx);
 
     // c_statement / c_expr family (collective_op_def bodies)
     std::string translateCStatements(const std::vector<ChipsParser::C_statementContext *> &statements, int indent);
@@ -201,13 +192,9 @@ private:
 
     std::string translateCSuffixes(ChipsParser::C_suffixesContext *s);
     std::string translateCFunctionCall(ChipsParser::FunctionCallContext *ctx);
-    std::string translateCCast(ChipsParser::C_castContext *ctx);
     std::string translateCExpr(ChipsParser::C_exprContext *ctx);
     std::string translateCStoplessExpr(ChipsParser::C_stopless_exprContext *ctx);
-    std::string translateCStoplessExpr0(ChipsParser::C_stopless_expr0Context *ctx);
-    std::string translateCStoplessExpr01(ChipsParser::C_stopless_expr01Context *ctx);
-    std::string translateCStoplessExpr1(ChipsParser::C_stopless_expr1Context *ctx);
-    std::string translateCStoplessExpr2(ChipsParser::C_stopless_expr2Context *ctx);
+    std::string translateCPrimary(ChipsParser::C_primaryContext *ctx);
 
 
     std::string extractParameters(ChipsParser::Collective_op_defContext *ctx);

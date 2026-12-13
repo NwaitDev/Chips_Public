@@ -864,86 +864,41 @@ std::string CodeGenListener::translateFunction(ChipsParser::FunctionContext *ctx
 
 std::string CodeGenListener::translateExpr(ChipsParser::ExprContext *ctx)
 {
-    if (auto *geq = dynamic_cast<ChipsParser::GEQContext *>(ctx))
-        return translateExpr0(geq->expr0()) + " >= " + translateExpr(geq->expr());
-
-    if (auto *gt = dynamic_cast<ChipsParser::GTContext *>(ctx))
-        return translateExpr0(gt->expr0()) + " > " + translateExpr(gt->expr());
-
-    if (auto *orctx = dynamic_cast<ChipsParser::ORContext *>(ctx))
-        return translateExpr0(orctx->expr0()) + " || " + translateExpr(orctx->expr());
-
-    if (auto *andctx = dynamic_cast<ChipsParser::ANDContext *>(ctx))
-        return translateExpr0(andctx->expr0()) + " && " + translateExpr(andctx->expr());
-
-    if (auto *lt = dynamic_cast<ChipsParser::LTContext *>(ctx))
-        return translateExpr0(lt->expr0()) + " < " + translateExpr(lt->expr());
-
-    if (auto *leq = dynamic_cast<ChipsParser::LEQContext *>(ctx))
-        return translateExpr0(leq->expr0()) + " <= " + translateExpr(leq->expr());
-
-    if (auto *neq = dynamic_cast<ChipsParser::NEQContext *>(ctx))
-        return translateExpr0(neq->expr0()) + " != " + translateExpr(neq->expr());
-
-    if (auto *eq = dynamic_cast<ChipsParser::EQContext *>(ctx))
-        return translateExpr0(eq->expr0()) + " == " + translateExpr(eq->expr());
-
-    if (auto *pass0 = dynamic_cast<ChipsParser::PassExpr0Context *>(ctx))
-        return translateExpr0(pass0->expr0());
-
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
-}
-
-std::string CodeGenListener::translateExpr0(ChipsParser::Expr0Context *ctx)
-{
-    if (auto *sub = dynamic_cast<ChipsParser::SUBContext *>(ctx))
-        return translateExpr01(sub->expr01()) + " - " + translateExpr0(sub->expr0());
-
-    if (auto *plus = dynamic_cast<ChipsParser::PLUSContext *>(ctx))
-        return translateExpr01(plus->expr01()) + " + " + translateExpr0(plus->expr0());
-
-    if (auto *pass01 = dynamic_cast<ChipsParser::PassExpr01Context *>(ctx))
-        return translateExpr01(pass01->expr01());
-
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
-}
-
-std::string CodeGenListener::translateExpr01(ChipsParser::Expr01Context *ctx)
-{
-    if (auto *neg = dynamic_cast<ChipsParser::NegateContext *>(ctx))
-        return "-" + translateExpr1(neg->expr1());
-
-    if (auto *pass1 = dynamic_cast<ChipsParser::PassExpr1Context *>(ctx))
-        return translateExpr1(pass1->expr1());
-
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
-}
-
-std::string CodeGenListener::translateExpr1(ChipsParser::Expr1Context *ctx)
-{
-    if (auto *div = dynamic_cast<ChipsParser::DIVContext *>(ctx))
-        return translateExpr2(div->expr2()) + " / " + translateExpr1(div->expr1());
+    if (auto *pass = dynamic_cast<ChipsParser::PassPrimaryContext *>(ctx))
+        return translatePrimary(pass->primary());
 
     if (auto *notexpr = dynamic_cast<ChipsParser::NOTContext *>(ctx))
-        return "!" + translateExpr2(notexpr->expr2());
+        return "!(" + translateExpr(notexpr->expr()) + ")";
 
-    if (auto *mod = dynamic_cast<ChipsParser::MODContext *>(ctx))
-        return translateExpr2(mod->expr2()) + " % " + translateExpr1(mod->expr1());
+    if (auto *neg = dynamic_cast<ChipsParser::NegateContext *>(ctx))
+        return "-(" + translateExpr(neg->expr()) + ")";
 
-    if (auto *mult = dynamic_cast<ChipsParser::MULTContext *>(ctx))
-        return translateExpr2(mult->expr2()) + " * " + translateExpr1(mult->expr1());
+    if (auto *casting = dynamic_cast<ChipsParser::CastAsContext *>(ctx))
+        return "static_cast<chips_" + casting->df_type()->getText() + ">(" + translateExpr(casting->expr()) + ")";
 
-    if (auto *pass2 = dynamic_cast<ChipsParser::PassExpr2Context *>(ctx))
-        return translateExpr2(pass2->expr2());
+    if (auto *op = dynamic_cast<ChipsParser::MulDivModContext *>(ctx))
+        return "(" + translateExpr(op->expr(0)) + " " + op->op->getText() + " " + translateExpr(op->expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::AddSubContext *>(ctx))
+        return "(" + translateExpr(op->expr(0)) + " " + op->op->getText() + " " + translateExpr(op->expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::CompareContext *>(ctx))
+        return "(" + translateExpr(op->expr(0)) + " " + op->op->getText() + " " + translateExpr(op->expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::EqualityContext *>(ctx))
+        return "(" + translateExpr(op->expr(0)) + " " + op->op->getText() + " " + translateExpr(op->expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::ANDContext *>(ctx))
+        return "(" + translateExpr(op->expr(0)) + " && " + translateExpr(op->expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::ORContext *>(ctx))
+        return "(" + translateExpr(op->expr(0)) + " || " + translateExpr(op->expr(1)) + ")";
 
     fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
 }
 
-std::string CodeGenListener::translateExpr2(ChipsParser::Expr2Context *ctx)
+std::string CodeGenListener::translatePrimary(ChipsParser::PrimaryContext *ctx)
 {
-    if (auto *casting = dynamic_cast<ChipsParser::CastAsContext *>(ctx))
-        return "static_cast<chips_" + casting->cast()->df_type()->getText() + ">(" + translateExpr(casting->cast()->expr()) + ")";
-
     if (auto *fctcall = dynamic_cast<ChipsParser::FunctionContext *>(ctx))
         return translateFunction(fctcall);
 
@@ -1001,79 +956,33 @@ ChipsParser::Df_typeContext *CodeGenListener::pdfParameterType(ChipsParser::Pdf_
 
 std::string CodeGenListener::chipsTypeFor(ChipsParser::ExprContext *ctx)
 {
-    if (auto *geq = dynamic_cast<ChipsParser::GEQContext *>(ctx))
-        return "chips_bool";
-    if (auto *gt = dynamic_cast<ChipsParser::GTContext *>(ctx))
-        return "chips_bool";
-    if (auto *orctx = dynamic_cast<ChipsParser::ORContext *>(ctx))
-        return "chips_bool";
-    if (auto *andctx = dynamic_cast<ChipsParser::ANDContext *>(ctx))
-        return "chips_bool";
-    if (auto *lt = dynamic_cast<ChipsParser::LTContext *>(ctx))
-        return "chips_bool";
-    if (auto *leq = dynamic_cast<ChipsParser::LEQContext *>(ctx))
-        return "chips_bool";
-    if (auto *neq = dynamic_cast<ChipsParser::NEQContext *>(ctx))
-        return "chips_bool";
-    if (auto *eq = dynamic_cast<ChipsParser::EQContext *>(ctx))
-        return "chips_bool";
+    if (auto *pass = dynamic_cast<ChipsParser::PassPrimaryContext *>(ctx))
+        return chipsTypeFor(pass->primary());
 
-    if (auto *pass0 = dynamic_cast<ChipsParser::PassExpr0Context *>(ctx))
-        return chipsTypeFor(pass0->expr0());
-
-    return "/* unknown type */";
-}
-
-std::string CodeGenListener::chipsTypeFor(ChipsParser::Expr0Context *ctx)
-{
-    if (auto *sub = dynamic_cast<ChipsParser::SUBContext *>(ctx))
-        return chipsTypeFor(sub->expr01());
-
-    if (auto *plus = dynamic_cast<ChipsParser::PLUSContext *>(ctx))
-        return chipsTypeFor(plus->expr01());
-
-    if (auto *pass01 = dynamic_cast<ChipsParser::PassExpr01Context *>(ctx))
-        return chipsTypeFor(pass01->expr01());
-
-    return "/* unknown type */";
-}
-
-std::string CodeGenListener::chipsTypeFor(ChipsParser::Expr01Context *ctx)
-{
     if (auto *neg = dynamic_cast<ChipsParser::NegateContext *>(ctx))
-        return chipsTypeFor(neg->expr1());
+        return chipsTypeFor(neg->expr());
 
-    if (auto *pass1 = dynamic_cast<ChipsParser::PassExpr1Context *>(ctx))
-        return chipsTypeFor(pass1->expr1());
+    if (auto *casting = dynamic_cast<ChipsParser::CastAsContext *>(ctx))
+        return "chips_" + casting->df_type()->getText();
 
-    return "/* unknown type */";
-}
+    if (auto *op = dynamic_cast<ChipsParser::MulDivModContext *>(ctx))
+        return chipsTypeFor(op->expr(0));
 
-std::string CodeGenListener::chipsTypeFor(ChipsParser::Expr1Context *ctx)
-{
-    if (auto *div = dynamic_cast<ChipsParser::DIVContext *>(ctx))
-        return chipsTypeFor(div->expr2());
+    if (auto *op = dynamic_cast<ChipsParser::AddSubContext *>(ctx))
+        return chipsTypeFor(op->expr(0));
 
-    if (auto *notexpr = dynamic_cast<ChipsParser::NOTContext *>(ctx))
+    if (dynamic_cast<ChipsParser::NOTContext *>(ctx) ||
+        dynamic_cast<ChipsParser::CompareContext *>(ctx) ||
+        dynamic_cast<ChipsParser::EqualityContext *>(ctx) ||
+        dynamic_cast<ChipsParser::ANDContext *>(ctx) ||
+        dynamic_cast<ChipsParser::ORContext *>(ctx))
         return "chips_bool";
 
-    if (auto *mod = dynamic_cast<ChipsParser::MODContext *>(ctx))
-        return chipsTypeFor(mod->expr2());
-
-    if (auto *mult = dynamic_cast<ChipsParser::MULTContext *>(ctx))
-        return chipsTypeFor(mult->expr2());
-
-    if (auto *pass2 = dynamic_cast<ChipsParser::PassExpr2Context *>(ctx))
-        return chipsTypeFor(pass2->expr2());
-
     return "/* unknown type */";
 }
 
-std::string CodeGenListener::chipsTypeFor(ChipsParser::Expr2Context *ctx)
+std::string CodeGenListener::chipsTypeFor(ChipsParser::PrimaryContext *ctx)
 {
-    if (auto *casting = dynamic_cast<ChipsParser::CastAsContext *>(ctx))
-        return "chips_" + casting->cast()->df_type()->getText();
-
     if (auto *fctcall = dynamic_cast<ChipsParser::FunctionContext *>(ctx))
     {
         const auto &args = fctcall->expr();
@@ -1653,11 +1562,6 @@ std::string CodeGenListener::translateCFunctionCall(ChipsParser::FunctionCallCon
     return out.str();
 }
 
-std::string CodeGenListener::translateCCast(ChipsParser::C_castContext *ctx)
-{
-    return "static_cast<chips_" + ctx->df_type()->getText() + ">(" + translateCStoplessExpr(ctx->c_stopless_expr()) + ")";
-}
-
 std::string CodeGenListener::translateCExpr(ChipsParser::C_exprContext *ctx)
 {
     if (auto *stopless = dynamic_cast<ChipsParser::CStoplessExpressionContext *>(ctx))
@@ -1671,77 +1575,35 @@ std::string CodeGenListener::translateCExpr(ChipsParser::C_exprContext *ctx)
 
 std::string CodeGenListener::translateCStoplessExpr(ChipsParser::C_stopless_exprContext *ctx)
 {
-    if (auto *lt = dynamic_cast<ChipsParser::CLTContext *>(ctx))
-        return translateCStoplessExpr0(lt->c_stopless_expr0()) + " < " + translateCStoplessExpr(lt->c_stopless_expr());
-
-    if (auto *gt = dynamic_cast<ChipsParser::CGTContext *>(ctx))
-        return translateCStoplessExpr0(gt->c_stopless_expr0()) + " > " + translateCStoplessExpr(gt->c_stopless_expr());
-
-    if (auto *leq = dynamic_cast<ChipsParser::CLEQContext *>(ctx))
-        return translateCStoplessExpr0(leq->c_stopless_expr0()) + " <= " + translateCStoplessExpr(leq->c_stopless_expr());
-
-    if (auto *geq = dynamic_cast<ChipsParser::CGEQContext *>(ctx))
-        return translateCStoplessExpr0(geq->c_stopless_expr0()) + " >= " + translateCStoplessExpr(geq->c_stopless_expr());
-
-    if (auto *neq = dynamic_cast<ChipsParser::CNEQContext *>(ctx))
-        return translateCStoplessExpr0(neq->c_stopless_expr0()) + " != " + translateCStoplessExpr(neq->c_stopless_expr());
-
-    if (auto *eq = dynamic_cast<ChipsParser::CEQContext *>(ctx))
-        return translateCStoplessExpr0(eq->c_stopless_expr0()) + " == " + translateCStoplessExpr(eq->c_stopless_expr());
-
-    if (auto *andctx = dynamic_cast<ChipsParser::CANDContext *>(ctx))
-        return translateCStoplessExpr0(andctx->c_stopless_expr0()) + " && " + translateCStoplessExpr(andctx->c_stopless_expr());
-
-    if (auto *orctx = dynamic_cast<ChipsParser::CORContext *>(ctx))
-        return translateCStoplessExpr0(orctx->c_stopless_expr0()) + " || " + translateCStoplessExpr(orctx->c_stopless_expr());
-
-    if (auto *pass0 = dynamic_cast<ChipsParser::PassCExpr0Context *>(ctx))
-        return translateCStoplessExpr0(pass0->c_stopless_expr0());
-
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
-}
-
-std::string CodeGenListener::translateCStoplessExpr0(ChipsParser::C_stopless_expr0Context *ctx)
-{
-    if (auto *sub = dynamic_cast<ChipsParser::CSUBContext *>(ctx))
-        return translateCStoplessExpr01(sub->c_stopless_expr01()) + " - " + translateCStoplessExpr0(sub->c_stopless_expr0());
-
-    if (auto *plus = dynamic_cast<ChipsParser::CPLUSContext *>(ctx))
-        return translateCStoplessExpr01(plus->c_stopless_expr01()) + " + " + translateCStoplessExpr0(plus->c_stopless_expr0());
-
-    if (auto *pass01 = dynamic_cast<ChipsParser::PassCExpr01Context *>(ctx))
-        return translateCStoplessExpr01(pass01->c_stopless_expr01());
-
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
-}
-
-std::string CodeGenListener::translateCStoplessExpr01(ChipsParser::C_stopless_expr01Context *ctx)
-{
-    if (auto *neg = dynamic_cast<ChipsParser::CNegateContext *>(ctx))
-        return "-" + translateCStoplessExpr1(neg->c_stopless_expr1());
-
-    if (auto *pass1 = dynamic_cast<ChipsParser::PassCExpr1Context *>(ctx))
-        return translateCStoplessExpr1(pass1->c_stopless_expr1());
-
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
-}
-
-std::string CodeGenListener::translateCStoplessExpr1(ChipsParser::C_stopless_expr1Context *ctx)
-{
-    if (auto *div = dynamic_cast<ChipsParser::CDIVContext *>(ctx))
-        return translateCStoplessExpr2(div->c_stopless_expr2()) + " / " + translateCStoplessExpr1(div->c_stopless_expr1());
+    if (auto *pass = dynamic_cast<ChipsParser::PassCPrimaryContext *>(ctx))
+        return translateCPrimary(pass->c_primary());
 
     if (auto *notexpr = dynamic_cast<ChipsParser::CNOTContext *>(ctx))
-        return "!" + translateCStoplessExpr2(notexpr->c_stopless_expr2());
+        return "!(" + translateCStoplessExpr(notexpr->c_stopless_expr()) + ")";
 
-    if (auto *mod = dynamic_cast<ChipsParser::CMODContext *>(ctx))
-        return translateCStoplessExpr2(mod->c_stopless_expr2()) + " % " + translateCStoplessExpr1(mod->c_stopless_expr1());
+    if (auto *neg = dynamic_cast<ChipsParser::CNegateContext *>(ctx))
+        return "-(" + translateCStoplessExpr(neg->c_stopless_expr()) + ")";
 
-    if (auto *mult = dynamic_cast<ChipsParser::CMULTContext *>(ctx))
-        return translateCStoplessExpr2(mult->c_stopless_expr2()) + " * " + translateCStoplessExpr1(mult->c_stopless_expr1());
+    if (auto *casting = dynamic_cast<ChipsParser::CCastAsContext *>(ctx))
+        return "static_cast<chips_" + casting->df_type()->getText() + ">(" + translateCStoplessExpr(casting->c_stopless_expr()) + ")";
 
-    if (auto *pass2 = dynamic_cast<ChipsParser::PassCExpr2Context *>(ctx))
-        return translateCStoplessExpr2(pass2->c_stopless_expr2());
+    if (auto *op = dynamic_cast<ChipsParser::CMulDivModContext *>(ctx))
+        return "(" + translateCStoplessExpr(op->c_stopless_expr(0)) + " " + op->op->getText() + " " + translateCStoplessExpr(op->c_stopless_expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::CAddSubContext *>(ctx))
+        return "(" + translateCStoplessExpr(op->c_stopless_expr(0)) + " " + op->op->getText() + " " + translateCStoplessExpr(op->c_stopless_expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::CCompareContext *>(ctx))
+        return "(" + translateCStoplessExpr(op->c_stopless_expr(0)) + " " + op->op->getText() + " " + translateCStoplessExpr(op->c_stopless_expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::CEqualityContext *>(ctx))
+        return "(" + translateCStoplessExpr(op->c_stopless_expr(0)) + " " + op->op->getText() + " " + translateCStoplessExpr(op->c_stopless_expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::CANDContext *>(ctx))
+        return "(" + translateCStoplessExpr(op->c_stopless_expr(0)) + " && " + translateCStoplessExpr(op->c_stopless_expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::CORContext *>(ctx))
+        return "(" + translateCStoplessExpr(op->c_stopless_expr(0)) + " || " + translateCStoplessExpr(op->c_stopless_expr(1)) + ")";
 
     fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
 }
@@ -1760,11 +1622,8 @@ namespace
 }
 
 
-std::string CodeGenListener::translateCStoplessExpr2(ChipsParser::C_stopless_expr2Context *ctx)
+std::string CodeGenListener::translateCPrimary(ChipsParser::C_primaryContext *ctx)
 {
-    if (auto *casting = dynamic_cast<ChipsParser::CCastAsContext *>(ctx))
-        return translateCCast(casting->c_cast());
-
     if (auto *fctcall = dynamic_cast<ChipsParser::FunctionCallContext *>(ctx))
         return translateCFunctionCall(fctcall);
 
@@ -1882,71 +1741,33 @@ std::string CodeGenListener::chipsTypeFor(ChipsParser::C_exprContext *ctx)
 
 std::string CodeGenListener::chipsTypeFor(ChipsParser::C_stopless_exprContext *ctx)
 {
-    if (dynamic_cast<ChipsParser::CLTContext *>(ctx))  return "chips_bool";
-    if (dynamic_cast<ChipsParser::CGTContext *>(ctx))  return "chips_bool";
-    if (dynamic_cast<ChipsParser::CLEQContext *>(ctx)) return "chips_bool";
-    if (dynamic_cast<ChipsParser::CGEQContext *>(ctx)) return "chips_bool";
-    if (dynamic_cast<ChipsParser::CNEQContext *>(ctx)) return "chips_bool";
-    if (dynamic_cast<ChipsParser::CEQContext *>(ctx))  return "chips_bool";
-    if (dynamic_cast<ChipsParser::CANDContext *>(ctx)) return "chips_bool";
-    if (dynamic_cast<ChipsParser::CORContext *>(ctx))  return "chips_bool";
+    if (auto *pass = dynamic_cast<ChipsParser::PassCPrimaryContext *>(ctx))
+        return chipsTypeFor(pass->c_primary());
 
-    if (auto *pass0 = dynamic_cast<ChipsParser::PassCExpr0Context *>(ctx))
-        return chipsTypeFor(pass0->c_stopless_expr0());
-
-    return "/* unknown type */";
-}
-
-std::string CodeGenListener::chipsTypeFor(ChipsParser::C_stopless_expr0Context *ctx)
-{
-    if (auto *sub = dynamic_cast<ChipsParser::CSUBContext *>(ctx))
-        return chipsTypeFor(sub->c_stopless_expr01());
-
-    if (auto *plus = dynamic_cast<ChipsParser::CPLUSContext *>(ctx))
-        return chipsTypeFor(plus->c_stopless_expr01());
-
-    if (auto *pass01 = dynamic_cast<ChipsParser::PassCExpr01Context *>(ctx))
-        return chipsTypeFor(pass01->c_stopless_expr01());
-
-    return "/* unknown type */";
-}
-
-std::string CodeGenListener::chipsTypeFor(ChipsParser::C_stopless_expr01Context *ctx)
-{
     if (auto *neg = dynamic_cast<ChipsParser::CNegateContext *>(ctx))
-        return chipsTypeFor(neg->c_stopless_expr1());
+        return chipsTypeFor(neg->c_stopless_expr());
 
-    if (auto *pass1 = dynamic_cast<ChipsParser::PassCExpr1Context *>(ctx))
-        return chipsTypeFor(pass1->c_stopless_expr1());
+    if (auto *casting = dynamic_cast<ChipsParser::CCastAsContext *>(ctx))
+        return "chips_" + casting->df_type()->getText();
 
-    return "/* unknown type */";
-}
+    if (auto *op = dynamic_cast<ChipsParser::CMulDivModContext *>(ctx))
+        return chipsTypeFor(op->c_stopless_expr(0));
 
-std::string CodeGenListener::chipsTypeFor(ChipsParser::C_stopless_expr1Context *ctx)
-{
-    if (auto *div = dynamic_cast<ChipsParser::CDIVContext *>(ctx))
-        return chipsTypeFor(div->c_stopless_expr2());
+    if (auto *op = dynamic_cast<ChipsParser::CAddSubContext *>(ctx))
+        return chipsTypeFor(op->c_stopless_expr(0));
 
-    if (dynamic_cast<ChipsParser::CNOTContext *>(ctx))
+    if (dynamic_cast<ChipsParser::CNOTContext *>(ctx) ||
+        dynamic_cast<ChipsParser::CCompareContext *>(ctx) ||
+        dynamic_cast<ChipsParser::CEqualityContext *>(ctx) ||
+        dynamic_cast<ChipsParser::CANDContext *>(ctx) ||
+        dynamic_cast<ChipsParser::CORContext *>(ctx))
         return "chips_bool";
 
-    if (auto *mod = dynamic_cast<ChipsParser::CMODContext *>(ctx))
-        return chipsTypeFor(mod->c_stopless_expr2());
-
-    if (auto *mult = dynamic_cast<ChipsParser::CMULTContext *>(ctx))
-        return chipsTypeFor(mult->c_stopless_expr2());
-
-    if (auto *pass2 = dynamic_cast<ChipsParser::PassCExpr2Context *>(ctx))
-        return chipsTypeFor(pass2->c_stopless_expr2());
-
     return "/* unknown type */";
 }
 
-std::string CodeGenListener::chipsTypeFor(ChipsParser::C_stopless_expr2Context *ctx)
+std::string CodeGenListener::chipsTypeFor(ChipsParser::C_primaryContext *ctx)
 {
-    if (auto *casting = dynamic_cast<ChipsParser::CCastAsContext *>(ctx))
-        return "chips_" + casting->c_cast()->df_type()->getText();
-
     if (auto *fctcall = dynamic_cast<ChipsParser::FunctionCallContext *>(ctx))
     {
         const auto &args = fctcall->c_expr();
@@ -1999,7 +1820,6 @@ std::string CodeGenListener::chipsTypeFor(ChipsParser::C_stopless_expr2Context *
     return "/* unknown type */";
 }
 
-
 // ---------- CodeGenListener.cpp ----------
 
 void CodeGenListener::collectInputContexts(antlr4::tree::ParseTree *node, std::vector<ChipsParser::INPUTContext*> &out)
@@ -2017,20 +1837,17 @@ std::string CodeGenListener::inferInputTypeLocal(ChipsParser::INPUTContext *inpu
     antlr4::tree::ParseTree *node   = inputCtx;
     antlr4::tree::ParseTree *parent = node->parent;
 
+    const auto other = [&](ChipsParser::C_stopless_exprContext *l, ChipsParser::C_stopless_exprContext *r)
+    {
+        return static_cast<antlr4::tree::ParseTree *>(l) == node ? chipsTypeFor(r) : chipsTypeFor(l);
+    };
+
     while (parent)
     {
-        if (auto *op = dynamic_cast<ChipsParser::CMULTContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr2()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr1())
-                       : chipsTypeFor(op->c_stopless_expr2());
-
-        if (auto *op = dynamic_cast<ChipsParser::CDIVContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr2()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr1())
-                       : chipsTypeFor(op->c_stopless_expr2());
-
-        if (dynamic_cast<ChipsParser::CMODContext *>(parent))
-            return "chips_int";
+        if (auto *op = dynamic_cast<ChipsParser::CMulDivModContext *>(parent))
+            return op->op->getType() == ChipsParser::MOD
+                       ? "chips_int"
+                       : other(op->c_stopless_expr(0), op->c_stopless_expr(1));
 
         if (dynamic_cast<ChipsParser::CNOTContext *>(parent))
             return "chips_bool";
@@ -2042,43 +1859,20 @@ std::string CodeGenListener::inferInputTypeLocal(ChipsParser::INPUTContext *inpu
             continue;
         }
 
-        if (auto *op = dynamic_cast<ChipsParser::CPLUSContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr01()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr0())
-                       : chipsTypeFor(op->c_stopless_expr01());
-
-        if (auto *op = dynamic_cast<ChipsParser::CSUBContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr01()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr0())
-                       : chipsTypeFor(op->c_stopless_expr01());
+        if (auto *op = dynamic_cast<ChipsParser::CAddSubContext *>(parent))
+            return other(op->c_stopless_expr(0), op->c_stopless_expr(1));
 
         if (dynamic_cast<ChipsParser::CANDContext *>(parent) || dynamic_cast<ChipsParser::CORContext *>(parent))
             return "chips_bool";
 
-        if (auto *op = dynamic_cast<ChipsParser::CLTContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr0()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr()) : chipsTypeFor(op->c_stopless_expr0());
-        if (auto *op = dynamic_cast<ChipsParser::CGTContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr0()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr()) : chipsTypeFor(op->c_stopless_expr0());
-        if (auto *op = dynamic_cast<ChipsParser::CLEQContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr0()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr()) : chipsTypeFor(op->c_stopless_expr0());
-        if (auto *op = dynamic_cast<ChipsParser::CGEQContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr0()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr()) : chipsTypeFor(op->c_stopless_expr0());
-        if (auto *op = dynamic_cast<ChipsParser::CNEQContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr0()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr()) : chipsTypeFor(op->c_stopless_expr0());
-        if (auto *op = dynamic_cast<ChipsParser::CEQContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr0()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr()) : chipsTypeFor(op->c_stopless_expr0());
+        if (auto *op = dynamic_cast<ChipsParser::CCompareContext *>(parent))
+            return other(op->c_stopless_expr(0), op->c_stopless_expr(1));
+
+        if (auto *op = dynamic_cast<ChipsParser::CEqualityContext *>(parent))
+            return other(op->c_stopless_expr(0), op->c_stopless_expr(1));
 
         if (dynamic_cast<ChipsParser::CParenthesisContext *>(parent)      ||
-            dynamic_cast<ChipsParser::PassCExpr2Context *>(parent)        ||
-            dynamic_cast<ChipsParser::PassCExpr1Context *>(parent)        ||
-            dynamic_cast<ChipsParser::PassCExpr01Context *>(parent)       ||
-            dynamic_cast<ChipsParser::PassCExpr0Context *>(parent)        ||
+            dynamic_cast<ChipsParser::PassCPrimaryContext *>(parent)      ||
             dynamic_cast<ChipsParser::CStoplessExpressionContext *>(parent))
         {
             node = parent;
@@ -2122,7 +1916,7 @@ std::string CodeGenListener::inferInputTypeLocal(ChipsParser::INPUTContext *inpu
         if (dynamic_cast<ChipsParser::C_if_statementContext *>(parent))
             return "chips_bool";
 
-        if (dynamic_cast<ChipsParser::C_castContext *>(parent))
+        if (dynamic_cast<ChipsParser::CCastAsContext *>(parent))
             return "chips_any";
 
         node = parent;
