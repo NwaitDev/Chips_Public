@@ -193,87 +193,63 @@ public:
     return input_constraint{false, std::nullopt};
   }
 
-  std::any visitCLT(ChipsParser::CLTContext *ctx) {
-    return relational(ctx, ctx->c_stopless_expr0(), ctx->c_stopless_expr());
+  std::any visitPassCPrimary(ChipsParser::PassCPrimaryContext *ctx) {
+    return infer(ctx->c_primary());
   }
 
-  std::any visitCGT(ChipsParser::CGTContext *ctx) {
-    return relational(ctx, ctx->c_stopless_expr0(), ctx->c_stopless_expr());
-  }
-
-  std::any visitCLEQ(ChipsParser::CLEQContext *ctx) {
-    return relational(ctx, ctx->c_stopless_expr0(), ctx->c_stopless_expr());
-  }
-
-  std::any visitCGEQ(ChipsParser::CGEQContext *ctx) {
-    return relational(ctx, ctx->c_stopless_expr0(), ctx->c_stopless_expr());
-  }
-
-  std::any visitCNEQ(ChipsParser::CNEQContext *ctx) {
-    return equality(ctx, ctx->c_stopless_expr0(), ctx->c_stopless_expr());
-  }
-
-  std::any visitCEQ(ChipsParser::CEQContext *ctx) {
-    return equality(ctx, ctx->c_stopless_expr0(), ctx->c_stopless_expr());
-  }
-
-  std::any visitCAND(ChipsParser::CANDContext *ctx) {
-    return logical(ctx, ctx->c_stopless_expr0(), ctx->c_stopless_expr());
-  }
-
-  std::any visitCOR(ChipsParser::CORContext *ctx) {
-    return logical(ctx, ctx->c_stopless_expr0(), ctx->c_stopless_expr());
-  }
-
-  std::any visitPassCExpr0(ChipsParser::PassCExpr0Context *ctx) {
-    return infer(ctx->c_stopless_expr0());
-  }
-
-  std::any visitCPLUS(ChipsParser::CPLUSContext *ctx) {
-    return arithmetic(ctx, ctx->c_stopless_expr01(), ctx->c_stopless_expr0());
-  }
-
-  std::any visitCSUB(ChipsParser::CSUBContext *ctx) {
-    return arithmetic(ctx, ctx->c_stopless_expr01(), ctx->c_stopless_expr0());
-  }
-
-  std::any visitPassCExpr01(ChipsParser::PassCExpr01Context *ctx) {
-    return infer(ctx->c_stopless_expr01());
+  std::any visitCNOT(ChipsParser::CNOTContext *ctx) {
+    require(ctx, infer(ctx->c_stopless_expr()), dataflow_type::BOOL);
+    return input_constraint{false, dataflow_type::BOOL};
   }
 
   std::any visitCNegate(ChipsParser::CNegateContext *ctx) {
-    input_constraint operand = infer(ctx->c_stopless_expr1());
+    input_constraint operand = infer(ctx->c_stopless_expr());
     require_numeric(ctx, operand);
     return operand;
   }
 
-  std::any visitPassCExpr1(ChipsParser::PassCExpr1Context *ctx) {
-    return infer(ctx->c_stopless_expr1());
+  std::any visitCCastAs(ChipsParser::CCastAsContext *ctx) {
+    dataflow_type target = dataflow_type::INT;
+    if (dynamic_cast<ChipsParser::FloatTypeContext *>(ctx->df_type()) !=
+        nullptr) {
+      target = dataflow_type::FLOAT;
+    } else if (dynamic_cast<ChipsParser::IntTypeContext *>(ctx->df_type()) ==
+               nullptr) {
+      type_fail(venv, ctx, "cannot cast to bool");
+    }
+    require_numeric(ctx, infer(ctx->c_stopless_expr()));
+    return input_constraint{false, target};
   }
 
-  std::any visitCMULT(ChipsParser::CMULTContext *ctx) {
-    return arithmetic(ctx, ctx->c_stopless_expr2(), ctx->c_stopless_expr1());
+  std::any visitCMulDivMod(ChipsParser::CMulDivModContext *ctx) {
+    if (ctx->op->getType() == ChipsParser::MOD) {
+      require(ctx,
+              unify(ctx, infer(ctx->c_stopless_expr(0)),
+                    infer(ctx->c_stopless_expr(1))),
+              dataflow_type::INT);
+      return input_constraint{false, dataflow_type::INT};
+    }
+    return arithmetic(ctx, ctx->c_stopless_expr(0), ctx->c_stopless_expr(1));
   }
 
-  std::any visitCDIV(ChipsParser::CDIVContext *ctx) {
-    return arithmetic(ctx, ctx->c_stopless_expr2(), ctx->c_stopless_expr1());
+  std::any visitCAddSub(ChipsParser::CAddSubContext *ctx) {
+    return arithmetic(ctx, ctx->c_stopless_expr(0), ctx->c_stopless_expr(1));
   }
 
-  std::any visitCMOD(ChipsParser::CMODContext *ctx) {
-    require(ctx,
-            unify(ctx, infer(ctx->c_stopless_expr2()),
-                  infer(ctx->c_stopless_expr1())),
-            dataflow_type::INT);
-    return input_constraint{false, dataflow_type::INT};
+  std::any visitCCompare(ChipsParser::CCompareContext *ctx) {
+    return relational(ctx, ctx->c_stopless_expr(0), ctx->c_stopless_expr(1));
   }
 
-  std::any visitCNOT(ChipsParser::CNOTContext *ctx) {
-    require(ctx, infer(ctx->c_stopless_expr2()), dataflow_type::BOOL);
-    return input_constraint{false, dataflow_type::BOOL};
+  std::any visitCEquality(ChipsParser::CEqualityContext *ctx) {
+    return equality(ctx, ctx->c_stopless_expr(0), ctx->c_stopless_expr(1));
   }
 
-  std::any visitPassCExpr2(ChipsParser::PassCExpr2Context *ctx) {
-    return infer(ctx->c_stopless_expr2());
+  std::any visitCAND(ChipsParser::CANDContext *ctx) {
+    return logical(ctx, ctx->c_stopless_expr(0), ctx->c_stopless_expr(1));
+  }
+
+  std::any visitCOR(ChipsParser::CORContext *ctx) {
+    return logical(ctx, ctx->c_stopless_expr(0), ctx->c_stopless_expr(1));
   }
 
   std::any visitINPUT(ChipsParser::INPUTContext *) {
@@ -382,20 +358,4 @@ public:
     return infer(ctx->c_stopless_expr());
   }
 
-  std::any visitCCastAs(ChipsParser::CCastAsContext *ctx) {
-    return infer(ctx->c_cast());
-  }
-
-  std::any visitC_cast(ChipsParser::C_castContext *ctx) {
-    dataflow_type target = dataflow_type::INT;
-    if (dynamic_cast<ChipsParser::FloatTypeContext *>(ctx->df_type()) !=
-        nullptr) {
-      target = dataflow_type::FLOAT;
-    } else if (dynamic_cast<ChipsParser::IntTypeContext *>(ctx->df_type()) ==
-               nullptr) {
-      type_fail(venv, ctx, "cannot cast to bool");
-    }
-    require_numeric(ctx, infer(ctx->c_stopless_expr()));
-    return input_constraint{false, target};
-  }
 };

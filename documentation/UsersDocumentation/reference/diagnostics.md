@@ -18,8 +18,7 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 
 | Message | Cause | Fix |
 | --- | --- | --- |
-| `Syntax error line L:C – extraneous input '-' ...` | Unary minus after `*`, `/` or `%` (`a * -2`). | Use parentheses: `a * (-2)`. |
-| `operands must have the same type, got int and bool` | A comparison combined with `&&` or `\|\|` without parentheses (`a < 3 && b > 1`), or operands of different types. | Parenthesize each comparison; cast `int`/`float` operands. |
+| `operands must have the same type, got int and bool` | Operands of different types. | Cast `int`/`float` operands. |
 | `operands must have the same type, got float and int` | Mixing `int` and `float` (`x + 1` with `x` a `float`). | Write `1.0`, or cast: `(float) n`. |
 | `numeric operands expected, got bool` | Arithmetic or ordering on `bool` values. | Use `&&`, `\|\|`, `!`. |
 | `numeric operand expected, got bool` | Unary `-` on a `bool` value. | Use `!`. |

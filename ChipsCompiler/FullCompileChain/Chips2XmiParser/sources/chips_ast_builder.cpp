@@ -1386,62 +1386,116 @@ rvalue_variant<expenv> build_cast(chips_ast_builder &b,
       line_of(ctx), col_of(ctx), as_rvalue<other>(operand)));
 }
 
-std::any chips_ast_builder::visitLT(ChipsParser::LTContext *ctx) {
+std::any chips_ast_builder::visitPassPrimary(ChipsParser::PassPrimaryContext *ctx) {
+  VERBOSE_VISIT_ENTER
+  return ctx->primary()->accept(this);
+}
+
+std::any chips_ast_builder::visitNOT(ChipsParser::NOTContext *ctx) {
   VERBOSE_VISIT_ENTER
   checker.infer_type(ctx);
   return by_env(*this, [&](auto env)
                 {
     constexpr expression_env e = decltype(env)::value;
-    return build_numeric<lt>(*this, ctx, eval<e>(*this, ctx->expr0()),
-                             eval<e>(*this, ctx->expr())); });
+    rvalue_variant<e> operand = eval<e>(*this, ctx->expr());
+    return rvalue_variant<e>(make_node<not_operator<e>>(
+        line_of(ctx), col_of(ctx), as_rvalue<dataflow_type::BOOL>(operand))); });
 }
 
-std::any chips_ast_builder::visitGT(ChipsParser::GTContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  dataflow_type dft = checker.infer_type(ctx);
-  return by_env(*this, [&](auto env)
-                {
-    constexpr expression_env e = decltype(env)::value;
-    return build_numeric<gt>(*this, ctx, eval<e>(*this, ctx->expr0()),
-                             eval<e>(*this, ctx->expr())); });
-}
-
-std::any chips_ast_builder::visitLEQ(ChipsParser::LEQContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  dataflow_type dft = checker.infer_type(ctx);
-  return by_env(*this, [&](auto env)
-                {
-    constexpr expression_env e = decltype(env)::value;
-    return build_numeric<leq>(*this, ctx, eval<e>(*this, ctx->expr0()),
-                              eval<e>(*this, ctx->expr())); });
-}
-
-std::any chips_ast_builder::visitGEQ(ChipsParser::GEQContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  dataflow_type dft = checker.infer_type(ctx);
-  return by_env(*this, [&](auto env)
-                {
-    constexpr expression_env e = decltype(env)::value;
-    return build_numeric<geq>(*this, ctx, eval<e>(*this, ctx->expr0()),
-                              eval<e>(*this, ctx->expr())); });
-}
-
-std::any chips_ast_builder::visitEQ(ChipsParser::EQContext *ctx) {
+std::any chips_ast_builder::visitNegate(ChipsParser::NegateContext *ctx) {
   VERBOSE_VISIT_ENTER
   checker.infer_type(ctx);
   return by_env(*this, [&](auto env)
                 {
     constexpr expression_env e = decltype(env)::value;
-    return build_any<chips::eq>(*this, ctx, eval<e>(*this, ctx->expr0()), eval<e>(*this, ctx->expr())); });
+    return build_unary_numeric<chips::uminus_operator>(*this, ctx, eval<e>(*this, ctx->expr())); });
 }
 
-std::any chips_ast_builder::visitNEQ(ChipsParser::NEQContext *ctx) {
+std::any chips_ast_builder::visitCastAs(ChipsParser::CastAsContext *ctx) {
+  VERBOSE_VISIT_ENTER
+  checker.infer_type(ctx);
+  dataflow_type target = std::any_cast<dataflow_type>(ctx->df_type()->accept(this));
+  return by_env(*this, [&](auto env)
+                {
+    constexpr expression_env e = decltype(env)::value;
+    rvalue_variant<e> operand = eval<e>(*this, ctx->expr());
+    switch (target)
+    {
+    case dataflow_type::INT:
+      return build_cast<dataflow_type::INT, e>(*this, ctx, operand);
+    case dataflow_type::FLOAT:
+      return build_cast<dataflow_type::FLOAT, e>(*this, ctx, operand);
+    case dataflow_type::BOOL:
+      break;
+    }
+    throw std::runtime_error("cast to bool is not allowed"); });
+}
+
+std::any chips_ast_builder::visitMulDivMod(ChipsParser::MulDivModContext *ctx) {
   VERBOSE_VISIT_ENTER
   checker.infer_type(ctx);
   return by_env(*this, [&](auto env)
                 {
     constexpr expression_env e = decltype(env)::value;
-    return build_any<chips::neq>(*this, ctx, eval<e>(*this, ctx->expr0()), eval<e>(*this, ctx->expr())); });
+    rvalue_variant<e> l = eval<e>(*this, ctx->expr(0));
+    rvalue_variant<e> r = eval<e>(*this, ctx->expr(1));
+    switch (ctx->op->getType())
+    {
+    case ChipsParser::TIMES:
+      return build_numeric<chips::mult>(*this, ctx, l, r);
+    case ChipsParser::DIV:
+      return build_numeric<chips::div>(*this, ctx, l, r);
+    default:
+      return rvalue_variant<e>(make_node<mod<e>>(
+          line_of(ctx), col_of(ctx), as_rvalue<dataflow_type::INT>(l), as_rvalue<dataflow_type::INT>(r)));
+    } });
+}
+
+std::any chips_ast_builder::visitAddSub(ChipsParser::AddSubContext *ctx) {
+  VERBOSE_VISIT_ENTER
+  checker.infer_type(ctx);
+  return by_env(*this, [&](auto env)
+                {
+    constexpr expression_env e = decltype(env)::value;
+    rvalue_variant<e> l = eval<e>(*this, ctx->expr(0));
+    rvalue_variant<e> r = eval<e>(*this, ctx->expr(1));
+    return ctx->op->getType() == ChipsParser::PLUS
+               ? build_numeric<chips::plus>(*this, ctx, l, r)
+               : build_numeric<chips::minus>(*this, ctx, l, r); });
+}
+
+std::any chips_ast_builder::visitCompare(ChipsParser::CompareContext *ctx) {
+  VERBOSE_VISIT_ENTER
+  checker.infer_type(ctx);
+  return by_env(*this, [&](auto env)
+                {
+    constexpr expression_env e = decltype(env)::value;
+    rvalue_variant<e> l = eval<e>(*this, ctx->expr(0));
+    rvalue_variant<e> r = eval<e>(*this, ctx->expr(1));
+    switch (ctx->op->getType())
+    {
+    case ChipsParser::LT:
+      return build_numeric<lt>(*this, ctx, l, r);
+    case ChipsParser::GT:
+      return build_numeric<gt>(*this, ctx, l, r);
+    case ChipsParser::LEQ:
+      return build_numeric<leq>(*this, ctx, l, r);
+    default:
+      return build_numeric<geq>(*this, ctx, l, r);
+    } });
+}
+
+std::any chips_ast_builder::visitEquality(ChipsParser::EqualityContext *ctx) {
+  VERBOSE_VISIT_ENTER
+  checker.infer_type(ctx);
+  return by_env(*this, [&](auto env)
+                {
+    constexpr expression_env e = decltype(env)::value;
+    rvalue_variant<e> l = eval<e>(*this, ctx->expr(0));
+    rvalue_variant<e> r = eval<e>(*this, ctx->expr(1));
+    return ctx->op->getType() == ChipsParser::EQ
+               ? build_any<chips::eq>(*this, ctx, l, r)
+               : build_any<chips::neq>(*this, ctx, l, r); });
 }
 
 std::any chips_ast_builder::visitAND(ChipsParser::ANDContext *ctx) {
@@ -1450,8 +1504,8 @@ std::any chips_ast_builder::visitAND(ChipsParser::ANDContext *ctx) {
   return by_env(*this, [&](auto env)
                 {
     constexpr expression_env e = decltype(env)::value;
-    rvalue_variant<e> l = eval<e>(*this, ctx->expr0());
-    rvalue_variant<e> r = eval<e>(*this, ctx->expr());
+    rvalue_variant<e> l = eval<e>(*this, ctx->expr(0));
+    rvalue_variant<e> r = eval<e>(*this, ctx->expr(1));
     return rvalue_variant<e>(make_node<and_operator<e>>(
         line_of(ctx), col_of(ctx), as_rvalue<dataflow_type::BOOL>(l), as_rvalue<dataflow_type::BOOL>(r))); });
 }
@@ -1462,99 +1516,10 @@ std::any chips_ast_builder::visitOR(ChipsParser::ORContext *ctx) {
   return by_env(*this, [&](auto env)
                 {
     constexpr expression_env e = decltype(env)::value;
-    rvalue_variant<e> l = eval<e>(*this, ctx->expr0());
-    rvalue_variant<e> r = eval<e>(*this, ctx->expr());
+    rvalue_variant<e> l = eval<e>(*this, ctx->expr(0));
+    rvalue_variant<e> r = eval<e>(*this, ctx->expr(1));
     return rvalue_variant<e>(make_node<or_operator<e>>(
         line_of(ctx), col_of(ctx), as_rvalue<dataflow_type::BOOL>(l), as_rvalue<dataflow_type::BOOL>(r))); });
-}
-
-std::any chips_ast_builder::visitPLUS(ChipsParser::PLUSContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return by_env(*this, [&](auto env)
-                {
-    constexpr expression_env e = decltype(env)::value;
-    return build_numeric<chips::plus>(*this, ctx, eval<e>(*this, ctx->expr01()), eval<e>(*this, ctx->expr0())); });
-}
-
-std::any chips_ast_builder::visitSUB(ChipsParser::SUBContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return by_env(*this, [&](auto env)
-                {
-    constexpr expression_env e = decltype(env)::value;
-    return build_numeric<chips::minus>(*this, ctx, eval<e>(*this, ctx->expr01()), eval<e>(*this, ctx->expr0())); });
-}
-
-std::any chips_ast_builder::visitNegate(ChipsParser::NegateContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return by_env(*this, [&](auto env)
-                {
-    constexpr expression_env e = decltype(env)::value;
-    return build_unary_numeric<chips::uminus_operator>(*this, ctx, eval<e>(*this, ctx->expr1())); });
-}
-
-std::any chips_ast_builder::visitMULT(ChipsParser::MULTContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return by_env(*this, [&](auto env)
-                {
-    constexpr expression_env e = decltype(env)::value;
-    return build_numeric<chips::mult>(*this, ctx, eval<e>(*this, ctx->expr2()), eval<e>(*this, ctx->expr1())); });
-}
-
-std::any chips_ast_builder::visitDIV(ChipsParser::DIVContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return by_env(*this, [&](auto env)
-                {
-    constexpr expression_env e = decltype(env)::value;
-    return build_numeric<chips::div>(*this, ctx, eval<e>(*this, ctx->expr2()), eval<e>(*this, ctx->expr1())); });
-}
-
-std::any chips_ast_builder::visitMOD(ChipsParser::MODContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return by_env(*this, [&](auto env)
-                {
-    constexpr expression_env e = decltype(env)::value;
-    rvalue_variant<e> l = eval<e>(*this, ctx->expr2());
-    rvalue_variant<e> r = eval<e>(*this, ctx->expr1());
-    return rvalue_variant<e>(make_node<mod<e>>(
-        line_of(ctx), col_of(ctx), as_rvalue<dataflow_type::INT>(l), as_rvalue<dataflow_type::INT>(r))); });
-}
-
-std::any chips_ast_builder::visitNOT(ChipsParser::NOTContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return by_env(*this, [&](auto env)
-                {
-    constexpr expression_env e = decltype(env)::value;
-    rvalue_variant<e> operand = eval<e>(*this, ctx->expr2());
-    return rvalue_variant<e>(make_node<not_operator<e>>(
-        line_of(ctx), col_of(ctx), as_rvalue<dataflow_type::BOOL>(operand))); });
-}
-
-std::any chips_ast_builder::visitPassExpr0(ChipsParser::PassExpr0Context *ctx) {
-  VERBOSE_VISIT_ENTER
-  return ctx->expr0()->accept(this);
-}
-
-std::any
-chips_ast_builder::visitPassExpr01(ChipsParser::PassExpr01Context *ctx) {
-  VERBOSE_VISIT_ENTER
-  return ctx->expr01()->accept(this);
-}
-
-std::any chips_ast_builder::visitPassExpr1(ChipsParser::PassExpr1Context *ctx) {
-  VERBOSE_VISIT_ENTER
-  return ctx->expr1()->accept(this);
-}
-
-std::any chips_ast_builder::visitPassExpr2(ChipsParser::PassExpr2Context *ctx) {
-  VERBOSE_VISIT_ENTER
-  return ctx->expr2()->accept(this);
 }
 
 // std::any chips_ast_builder::visitIntLiteral(ChipsParser::IntLiteralContext
@@ -1659,30 +1624,6 @@ std::any chips_ast_builder::visitFunction(ChipsParser::FunctionContext *ctx) {
     }); });
 }
 
-std::any chips_ast_builder::visitCastAs(ChipsParser::CastAsContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return ctx->cast()->accept(this);
-}
-std::any chips_ast_builder::visitCast(ChipsParser::CastContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  dataflow_type target = std::any_cast<dataflow_type>(ctx->df_type()->accept(this));
-  return by_env(*this, [&](auto env)
-                {
-    constexpr expression_env e = decltype(env)::value;
-    rvalue_variant<e> operand = eval<e>(*this, ctx->expr());
-    switch (target)
-    {
-    case dataflow_type::INT:
-      return build_cast<dataflow_type::INT, e>(*this, ctx, operand);
-    case dataflow_type::FLOAT:
-      return build_cast<dataflow_type::FLOAT, e>(*this, ctx, operand);
-    case dataflow_type::BOOL:
-      break;
-    }
-    throw std::runtime_error("cast to bool is not allowed"); });
-}
-
 std::any chips_ast_builder::visitSuffixes(ChipsParser::SuffixesContext *ctx) {
   VERBOSE_VISIT_ENTER
   checker.check_suffixes(ctx);
@@ -1733,67 +1674,123 @@ std::any chips_ast_builder::visitINPUT(ChipsParser::INPUTContext *ctx) {
         static_cast<rvalue<dft, expression_env::COLLECTIVE> *>(node)); });
 }
 
-std::any chips_ast_builder::visitCLT(ChipsParser::CLTContext *ctx) {
+std::any
+chips_ast_builder::visitPassCPrimary(ChipsParser::PassCPrimaryContext *ctx) {
+  VERBOSE_VISIT_ENTER
+  return ctx->c_primary()->accept(this);
+}
+
+std::any chips_ast_builder::visitCNOT(ChipsParser::CNOTContext *ctx) {
   VERBOSE_VISIT_ENTER
   checker.infer_type(ctx);
-  return build_numeric<lt>(
+  rvalue_variant<expression_env::COLLECTIVE> operand =
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr());
+  return rvalue_variant<expression_env::COLLECTIVE>(
+      make_node<not_operator<expression_env::COLLECTIVE>>(
+          line_of(ctx), col_of(ctx), as_rvalue<dataflow_type::BOOL>(operand)));
+}
+
+std::any chips_ast_builder::visitCNegate(ChipsParser::CNegateContext *ctx) {
+  VERBOSE_VISIT_ENTER
+  checker.infer_type(ctx);
+  return build_unary_numeric<chips::uminus_operator>(
       *this, ctx,
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr0()),
       eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr()));
 }
 
-std::any chips_ast_builder::visitCGT(ChipsParser::CGTContext *ctx) {
+std::any chips_ast_builder::visitCCastAs(ChipsParser::CCastAsContext *ctx) {
   VERBOSE_VISIT_ENTER
   checker.infer_type(ctx);
-  return build_numeric<gt>(
-      *this, ctx,
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr0()),
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr()));
+  dataflow_type target =
+      std::any_cast<dataflow_type>(ctx->df_type()->accept(this));
+  rvalue_variant<expression_env::COLLECTIVE> operand =
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr());
+  switch (target)
+  {
+  case dataflow_type::INT:
+    return build_cast<dataflow_type::INT, expression_env::COLLECTIVE>(
+        *this, ctx, operand);
+  case dataflow_type::FLOAT:
+    return build_cast<dataflow_type::FLOAT, expression_env::COLLECTIVE>(
+        *this, ctx, operand);
+  default:
+    break;
+  }
+  throw std::runtime_error("cast to bool is not allowed");
 }
 
-std::any chips_ast_builder::visitCLEQ(ChipsParser::CLEQContext *ctx) {
+std::any chips_ast_builder::visitCMulDivMod(ChipsParser::CMulDivModContext *ctx) {
   VERBOSE_VISIT_ENTER
   checker.infer_type(ctx);
-  return build_numeric<leq>(
-      *this, ctx,
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr0()),
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr()));
+  rvalue_variant<expression_env::COLLECTIVE> l =
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr(0));
+  rvalue_variant<expression_env::COLLECTIVE> r =
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr(1));
+  switch (ctx->op->getType())
+  {
+  case ChipsParser::TIMES:
+    return build_numeric<chips::mult>(*this, ctx, l, r);
+  case ChipsParser::DIV:
+    return build_numeric<chips::div>(*this, ctx, l, r);
+  default:
+    return rvalue_variant<expression_env::COLLECTIVE>(
+        make_node<mod<expression_env::COLLECTIVE>>(
+            line_of(ctx), col_of(ctx), as_rvalue<dataflow_type::INT>(l),
+            as_rvalue<dataflow_type::INT>(r)));
+  }
 }
 
-std::any chips_ast_builder::visitCGEQ(ChipsParser::CGEQContext *ctx) {
+std::any chips_ast_builder::visitCAddSub(ChipsParser::CAddSubContext *ctx) {
   VERBOSE_VISIT_ENTER
   checker.infer_type(ctx);
-  return build_numeric<geq>(
-      *this, ctx,
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr0()),
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr()));
+  rvalue_variant<expression_env::COLLECTIVE> l =
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr(0));
+  rvalue_variant<expression_env::COLLECTIVE> r =
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr(1));
+  return ctx->op->getType() == ChipsParser::PLUS
+             ? build_numeric<chips::plus>(*this, ctx, l, r)
+             : build_numeric<chips::minus>(*this, ctx, l, r);
 }
 
-std::any chips_ast_builder::visitCNEQ(ChipsParser::CNEQContext *ctx) {
+std::any chips_ast_builder::visitCCompare(ChipsParser::CCompareContext *ctx) {
   VERBOSE_VISIT_ENTER
   checker.infer_type(ctx);
-  return build_any<chips::neq>(
-      *this, ctx,
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr0()),
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr()));
+  rvalue_variant<expression_env::COLLECTIVE> l =
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr(0));
+  rvalue_variant<expression_env::COLLECTIVE> r =
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr(1));
+  switch (ctx->op->getType())
+  {
+  case ChipsParser::LT:
+    return build_numeric<lt>(*this, ctx, l, r);
+  case ChipsParser::GT:
+    return build_numeric<gt>(*this, ctx, l, r);
+  case ChipsParser::LEQ:
+    return build_numeric<leq>(*this, ctx, l, r);
+  default:
+    return build_numeric<geq>(*this, ctx, l, r);
+  }
 }
 
-std::any chips_ast_builder::visitCEQ(ChipsParser::CEQContext *ctx) {
+std::any chips_ast_builder::visitCEquality(ChipsParser::CEqualityContext *ctx) {
   VERBOSE_VISIT_ENTER
   checker.infer_type(ctx);
-  return build_any<chips::eq>(
-      *this, ctx,
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr0()),
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr()));
+  rvalue_variant<expression_env::COLLECTIVE> l =
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr(0));
+  rvalue_variant<expression_env::COLLECTIVE> r =
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr(1));
+  return ctx->op->getType() == ChipsParser::EQ
+             ? build_any<chips::eq>(*this, ctx, l, r)
+             : build_any<chips::neq>(*this, ctx, l, r);
 }
 
 std::any chips_ast_builder::visitCAND(ChipsParser::CANDContext *ctx) {
   VERBOSE_VISIT_ENTER
   checker.infer_type(ctx);
   rvalue_variant<expression_env::COLLECTIVE> l =
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr0());
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr(0));
   rvalue_variant<expression_env::COLLECTIVE> r =
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr());
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr(1));
   return rvalue_variant<expression_env::COLLECTIVE>(
       make_node<and_operator<expression_env::COLLECTIVE>>(
           line_of(ctx), col_of(ctx), as_rvalue<dataflow_type::BOOL>(l),
@@ -1804,104 +1801,13 @@ std::any chips_ast_builder::visitCOR(ChipsParser::CORContext *ctx) {
   VERBOSE_VISIT_ENTER
   checker.infer_type(ctx);
   rvalue_variant<expression_env::COLLECTIVE> l =
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr0());
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr(0));
   rvalue_variant<expression_env::COLLECTIVE> r =
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr());
+      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr(1));
   return rvalue_variant<expression_env::COLLECTIVE>(
       make_node<or_operator<expression_env::COLLECTIVE>>(
           line_of(ctx), col_of(ctx), as_rvalue<dataflow_type::BOOL>(l),
           as_rvalue<dataflow_type::BOOL>(r)));
-}
-
-std::any
-chips_ast_builder::visitPassCExpr0(ChipsParser::PassCExpr0Context *ctx) {
-  VERBOSE_VISIT_ENTER
-  return ctx->c_stopless_expr0()->accept(this);
-}
-
-std::any chips_ast_builder::visitCPLUS(ChipsParser::CPLUSContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return build_numeric<chips::plus>(
-      *this, ctx,
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr01()),
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr0()));
-}
-
-std::any chips_ast_builder::visitCSUB(ChipsParser::CSUBContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return build_numeric<chips::minus>(
-      *this, ctx,
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr01()),
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr0()));
-}
-
-std::any
-chips_ast_builder::visitPassCExpr01(ChipsParser::PassCExpr01Context *ctx) {
-  VERBOSE_VISIT_ENTER
-  return ctx->c_stopless_expr01()->accept(this);
-}
-
-std::any chips_ast_builder::visitCNegate(ChipsParser::CNegateContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return build_unary_numeric<chips::uminus_operator>(
-      *this, ctx,
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr1()));
-}
-
-std::any
-chips_ast_builder::visitPassCExpr1(ChipsParser::PassCExpr1Context *ctx) {
-  VERBOSE_VISIT_ENTER
-  return ctx->c_stopless_expr1()->accept(this);
-}
-
-std::any chips_ast_builder::visitCMULT(ChipsParser::CMULTContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return build_numeric<chips::mult>(
-      *this, ctx,
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr2()),
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr1()));
-}
-
-std::any chips_ast_builder::visitCDIV(ChipsParser::CDIVContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return build_numeric<chips::div>(
-      *this, ctx,
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr2()),
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr1()));
-}
-
-std::any chips_ast_builder::visitCMOD(ChipsParser::CMODContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  rvalue_variant<expression_env::COLLECTIVE> l =
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr2());
-  rvalue_variant<expression_env::COLLECTIVE> r =
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr1());
-  return rvalue_variant<expression_env::COLLECTIVE>(
-      make_node<mod<expression_env::COLLECTIVE>>(
-          line_of(ctx), col_of(ctx), as_rvalue<dataflow_type::INT>(l),
-          as_rvalue<dataflow_type::INT>(r)));
-}
-
-std::any chips_ast_builder::visitCNOT(ChipsParser::CNOTContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  rvalue_variant<expression_env::COLLECTIVE> operand =
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr2());
-  return rvalue_variant<expression_env::COLLECTIVE>(
-      make_node<not_operator<expression_env::COLLECTIVE>>(
-          line_of(ctx), col_of(ctx), as_rvalue<dataflow_type::BOOL>(operand)));
-}
-
-std::any
-chips_ast_builder::visitPassCExpr2(ChipsParser::PassCExpr2Context *ctx) {
-  VERBOSE_VISIT_ENTER
-  return ctx->c_stopless_expr2()->accept(this);
 }
 
 std::any chips_ast_builder::visitCINT(ChipsParser::CINTContext *ctx) {
@@ -2006,32 +1912,6 @@ chips_ast_builder::visitFunctionCall(ChipsParser::FunctionCallContext *ctx) {
     }
   }
   throw std::runtime_error("unknown dataflow_type in visitFunction");
-}
-
-std::any chips_ast_builder::visitCCastAs(ChipsParser::CCastAsContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  checker.infer_type(ctx);
-  return ctx->c_cast()->accept(this);
-}
-
-std::any chips_ast_builder::visitC_cast(ChipsParser::C_castContext *ctx) {
-  VERBOSE_VISIT_ENTER
-  dataflow_type target =
-      std::any_cast<dataflow_type>(ctx->df_type()->accept(this));
-  rvalue_variant<expression_env::COLLECTIVE> operand =
-      eval<expression_env::COLLECTIVE>(*this, ctx->c_stopless_expr());
-  switch (target)
-  {
-  case dataflow_type::INT:
-    return build_cast<dataflow_type::INT, expression_env::COLLECTIVE>(
-        *this, ctx, operand);
-  case dataflow_type::FLOAT:
-    return build_cast<dataflow_type::FLOAT, expression_env::COLLECTIVE>(
-        *this, ctx, operand);
-  default:
-    break;
-  }
-  throw std::runtime_error("cast to bool is not allowed");
 }
 
 std::any

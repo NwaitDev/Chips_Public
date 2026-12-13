@@ -77,43 +77,45 @@ public:
 
   std::any visitThen_section(ChipsParser::Then_sectionContext *ctx) override;
 
-  std::any visitLT(ChipsParser::LTContext *ctx) override;
+  std::any visitPassPrimary(ChipsParser::PassPrimaryContext *ctx) override;
 
-  std::any visitGT(ChipsParser::GTContext *ctx) override;
+  std::any visitNOT(ChipsParser::NOTContext *ctx) override;
 
-  std::any visitLEQ(ChipsParser::LEQContext *ctx) override;
+  std::any visitNegate(ChipsParser::NegateContext *ctx) override;
 
-  std::any visitGEQ(ChipsParser::GEQContext *ctx) override;
+  std::any visitCastAs(ChipsParser::CastAsContext *ctx) override;
 
-  std::any visitNEQ(ChipsParser::NEQContext *ctx) override;
+  std::any visitMulDivMod(ChipsParser::MulDivModContext *ctx) override;
 
-  std::any visitEQ(ChipsParser::EQContext *ctx) override;
+  std::any visitAddSub(ChipsParser::AddSubContext *ctx) override;
+
+  std::any visitCompare(ChipsParser::CompareContext *ctx) override;
+
+  std::any visitEquality(ChipsParser::EqualityContext *ctx) override;
 
   std::any visitAND(ChipsParser::ANDContext *ctx) override;
 
   std::any visitOR(ChipsParser::ORContext *ctx) override;
 
-  std::any visitPassExpr0(ChipsParser::PassExpr0Context *ctx) override;
+  std::any visitPassCPrimary(ChipsParser::PassCPrimaryContext *ctx) override;
 
-  std::any visitPLUS(ChipsParser::PLUSContext *ctx) override;
+  std::any visitCNOT(ChipsParser::CNOTContext *ctx) override;
 
-  std::any visitSUB(ChipsParser::SUBContext *ctx) override;
+  std::any visitCNegate(ChipsParser::CNegateContext *ctx) override;
 
-  std::any visitPassExpr01(ChipsParser::PassExpr01Context *ctx) override;
+  std::any visitCCastAs(ChipsParser::CCastAsContext *ctx) override;
 
-  std::any visitNegate(ChipsParser::NegateContext *ctx) override;
+  std::any visitCMulDivMod(ChipsParser::CMulDivModContext *ctx) override;
 
-  std::any visitPassExpr1(ChipsParser::PassExpr1Context *ctx) override;
+  std::any visitCAddSub(ChipsParser::CAddSubContext *ctx) override;
 
-  std::any visitMULT(ChipsParser::MULTContext *ctx) override;
+  std::any visitCCompare(ChipsParser::CCompareContext *ctx) override;
 
-  std::any visitDIV(ChipsParser::DIVContext *ctx) override;
+  std::any visitCEquality(ChipsParser::CEqualityContext *ctx) override;
 
-  std::any visitMOD(ChipsParser::MODContext *ctx) override;
+  std::any visitCAND(ChipsParser::CANDContext *ctx) override;
 
-  std::any visitNOT(ChipsParser::NOTContext *ctx) override;
-
-  std::any visitPassExpr2(ChipsParser::PassExpr2Context *ctx) override;
+  std::any visitCOR(ChipsParser::CORContext *ctx) override;
 
   std::any visitIntLiteral(ChipsParser::IntLiteralContext *ctx) override;
 
@@ -129,51 +131,9 @@ public:
 
   std::any visitFunction(ChipsParser::FunctionContext *ctx) override;
 
-  std::any visitCastAs(ChipsParser::CastAsContext *ctx) override;
-
-  std::any visitCast(ChipsParser::CastContext *ctx) override;
-
   std::any visitCStoplessExpression(ChipsParser::CStoplessExpressionContext *ctx) override;
 
   std::any visitStop(ChipsParser::StopContext *ctx) override;
-
-  std::any visitCLT(ChipsParser::CLTContext *ctx) override;
-
-  std::any visitCGT(ChipsParser::CGTContext *ctx) override;
-
-  std::any visitCLEQ(ChipsParser::CLEQContext *ctx) override;
-
-  std::any visitCGEQ(ChipsParser::CGEQContext *ctx) override;
-
-  std::any visitCNEQ(ChipsParser::CNEQContext *ctx) override;
-
-  std::any visitCEQ(ChipsParser::CEQContext *ctx) override;
-
-  std::any visitCAND(ChipsParser::CANDContext *ctx) override;
-
-  std::any visitCOR(ChipsParser::CORContext *ctx) override;
-
-  std::any visitPassCExpr0(ChipsParser::PassCExpr0Context *ctx) override;
-
-  std::any visitCPLUS(ChipsParser::CPLUSContext *ctx) override;
-
-  std::any visitCSUB(ChipsParser::CSUBContext *ctx) override;
-
-  std::any visitPassCExpr01(ChipsParser::PassCExpr01Context *ctx) override;
-
-  std::any visitCNegate(ChipsParser::CNegateContext *ctx) override;
-
-  std::any visitPassCExpr1(ChipsParser::PassCExpr1Context *ctx) override;
-
-  std::any visitCMULT(ChipsParser::CMULTContext *ctx) override;
-
-  std::any visitCDIV(ChipsParser::CDIVContext *ctx) override;
-
-  std::any visitCMOD(ChipsParser::CMODContext *ctx) override;
-
-  std::any visitCNOT(ChipsParser::CNOTContext *ctx) override;
-
-  std::any visitPassCExpr2(ChipsParser::PassCExpr2Context *ctx) override;
 
   std::any visitCVariableExpression(ChipsParser::CVariableExpressionContext *ctx) override;
 
@@ -192,10 +152,6 @@ public:
   std::any visitFunctionCall(ChipsParser::FunctionCallContext *ctx) override;
 
   std::any visitCParenthesis(ChipsParser::CParenthesisContext *ctx) override;
-
-  std::any visitCCastAs(ChipsParser::CCastAsContext *ctx) override;
-
-  std::any visitC_cast(ChipsParser::C_castContext *ctx) override;
 
   std::any visitSuffixes(ChipsParser::SuffixesContext *ctx) override;
 

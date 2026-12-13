@@ -10,7 +10,7 @@ A system section must be written at the end of each Chips file that is compiled.
 
 The whole section is evaluated once, at compile time: its variables, loops and conditions only describe the structure of the model and do not exist when it runs. Contextual assignments (`ctx.x = ...`) are not allowed in it.
 
-Expressions in the system section are evaluated on the parse tree, so chained `-` and `/` are grouped from the right: `10 - 3 - 2` is `9` (see [Expressions](expressions.md)). Use parentheses. (THATS BAD, I MUST CORRECT THAT)
+Expressions in the system section can use every operator and cast, with the same precedence and associativity as everywhere else: `10 - 3 - 2` is `5` (see [Expressions](expressions.md)).
 
 ## Instances
 
