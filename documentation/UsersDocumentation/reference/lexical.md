@@ -20,11 +20,7 @@ Function names (`min`, `range`, `isFresh`, ...) are not keywords: they are ordin
 
 An identifier starts with a letter and continues with letters, digits and underscores: `[a-zA-Z][a-zA-Z0-9_]*`. Identifiers are case-sensitive. An identifier cannot start with an underscore.
 
-The C++ generator adds suffixes to the names it emits: `_in` for parameters, `_inner` for variables declared in `init`, `_ctx` for contextuals, `_out` for outputs, and `_acc` / `_up` for the channels of collective operations. It also uses names starting with `chips_`. To avoid clashes in the generated code:
-
-- do not give a variable a name that ends with one of these suffixes (for example `x_in` when `x` is a parameter);
-- do not start names with `chips_`;
-- do not name a variable declared in a `then` section, a loop or an `if` body after a C++ keyword (`class`, `new`, `delete`, ...): these variables are emitted without suffix, so `int class = 1;` passes the Chips checks and fails when the C++ code is compiled.
+Any identifier that is not a keyword can be used, including names of C++ keywords (`class`, `new`), of runtime functions (`log`, `range`) and names containing underscores (`x_in`, `chips_x`). The only exception is the name of a collective operation, which cannot be a C++ keyword or a runtime function name: `'<name>' cannot name a collective operation: it is reserved in the generated C++`.
 
 ## Comments
 

@@ -94,49 +94,26 @@ then_section
     ;
 
 expr
-    : expr0 LT expr     # LT
-    | expr0 GT expr     # GT
-    | expr0 LEQ expr    # LEQ
-    | expr0 GEQ expr    # GEQ
-    | expr0 NEQ expr    # NEQ
-    | expr0 EQ  expr    # EQ
-    | expr0 AND expr    # AND
-    | expr0 OR expr     # OR
-    | expr0             # PassExpr0
+    : primary                                   # PassPrimary
+    | NOT expr                                  # NOT
+    | MINUS expr                                # Negate
+    | L_PARENTH df_type R_PARENTH expr          # CastAs
+    | expr op=(TIMES | DIV | MOD) expr          # MulDivMod
+    | expr op=(PLUS | MINUS) expr               # AddSub
+    | expr op=(LT | GT | LEQ | GEQ) expr        # Compare
+    | expr op=(EQ | NEQ) expr                   # Equality
+    | expr AND expr                             # AND
+    | expr OR expr                              # OR
     ;
 
-expr0
-    : expr01 PLUS expr0      # PLUS
-    | expr01 MINUS expr0     # SUB
-    | expr01                # PassExpr01
-    ;
-
-expr01
-    : MINUS expr1           # Negate
-    | expr1                 # PassExpr1
-    ;
-
-expr1
-    : expr2 TIMES expr1     # MULT
-    | expr2 DIV expr1       # DIV
-    | expr2 MOD expr1       # MOD
-    | NOT expr2             # NOT
-    | expr2                 # PassExpr2
-    ;
-
-expr2
-    : INT                                       # IntLiteral
-    | FLOAT                                     # FloatLiteral
-    | BOOL                                      # BoolLiteral
-    | CTX_KW PERIOD IDENTIFIER suffixes         # VarContext
-    | IDENTIFIER suffixes                       # Var
-    | L_PARENTH expr R_PARENTH                  # Parens
-    | IDENTIFIER L_PARENTH (expr (COMMA expr)*)? R_PARENTH    # Function
-    | cast                                      # CastAs
-    ;
-
-cast
-    : L_PARENTH df_type R_PARENTH expr
+primary
+    : INT                                                   # IntLiteral
+    | FLOAT                                                 # FloatLiteral
+    | BOOL                                                  # BoolLiteral
+    | CTX_KW PERIOD IDENTIFIER suffixes                     # VarContext
+    | IDENTIFIER suffixes                                   # Var
+    | IDENTIFIER L_PARENTH (expr (COMMA expr)*)? R_PARENTH  # Function
+    | L_PARENTH expr R_PARENTH                              # Parens
     ;
 
 c_expr
@@ -145,37 +122,19 @@ c_expr
     ;
 
 c_stopless_expr
-    : c_stopless_expr0 LT c_stopless_expr   #CLT
-    | c_stopless_expr0 GT c_stopless_expr   #CGT
-    | c_stopless_expr0 LEQ c_stopless_expr  #CLEQ
-    | c_stopless_expr0 GEQ c_stopless_expr  #CGEQ
-    | c_stopless_expr0 NEQ c_stopless_expr  #CNEQ
-    | c_stopless_expr0 EQ c_stopless_expr   #CEQ
-    | c_stopless_expr0 AND c_stopless_expr  #CAND
-    | c_stopless_expr0 OR c_stopless_expr   #COR
-    | c_stopless_expr0                      #PassCExpr0
+    : c_primary                                                         #PassCPrimary
+    | NOT c_stopless_expr                                               #CNOT
+    | MINUS c_stopless_expr                                             #CNegate
+    | L_PARENTH df_type R_PARENTH c_stopless_expr                       #CCastAs
+    | c_stopless_expr op=(TIMES | DIV | MOD) c_stopless_expr            #CMulDivMod
+    | c_stopless_expr op=(PLUS | MINUS) c_stopless_expr                 #CAddSub
+    | c_stopless_expr op=(LT | GT | LEQ | GEQ) c_stopless_expr          #CCompare
+    | c_stopless_expr op=(EQ | NEQ) c_stopless_expr                     #CEquality
+    | c_stopless_expr AND c_stopless_expr                               #CAND
+    | c_stopless_expr OR c_stopless_expr                                #COR
     ;
 
-c_stopless_expr0
-    : c_stopless_expr01 PLUS c_stopless_expr0    #CPLUS
-    | c_stopless_expr01 MINUS c_stopless_expr0   #CSUB
-    | c_stopless_expr01                         #PassCExpr01
-    ;
-
-c_stopless_expr01
-    : MINUS c_stopless_expr1                    #CNegate
-    | c_stopless_expr1                          #PassCExpr1
-    ;
-
-c_stopless_expr1
-    : c_stopless_expr2 TIMES c_stopless_expr1   #CMULT
-    | c_stopless_expr2 DIV c_stopless_expr1     #CDIV
-    | c_stopless_expr2 MOD c_stopless_expr1     #CMOD
-    | NOT c_stopless_expr2                      #CNOT
-    | c_stopless_expr2                          #PassCExpr2
-    ;
-
-c_stopless_expr2
+c_primary
     : IDENTIFIER c_suffixes                                     #CVariableExpression
     | INT                                                       #CINT
     | FLOAT                                                     #CFLOAT
@@ -185,11 +144,6 @@ c_stopless_expr2
     | IDENTIFIER PERIOD IDENTIFIER c_suffixes                   #ChanneledAccuExpression
     | IDENTIFIER L_PARENTH (c_expr (COMMA c_expr)*)? R_PARENTH  #FunctionCall
     | L_PARENTH c_stopless_expr R_PARENTH                       #CParenthesis
-    | c_cast                                                    #CCastAs
-    ;
-
-c_cast
-    : L_PARENTH df_type R_PARENTH c_stopless_expr
     ;
 
 

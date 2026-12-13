@@ -8,7 +8,7 @@
 | Parser (types) | `type error at line L, column C in '<definition>': <message> (expression: <text>)` |
 | Parser (other checks) | `error at line L, column C: <message>` |
 | C++ generator | `<file>:L:C: error: <message>` |
-| Transformation to BIP | `ATL transformation Error: <message>` in `BipXmiGeneratorDebug.log`; these do not stop the compilation |
+| Transformation to BIP | `<message>`, printed after `PIPELINE FAILED`; also in `BipXmiGeneratorDebug.log` |
 | Pruning of the BIP model (`--prune`) | `error, <message>...` in `BipPruneDebug.log` |
 | Simulation | `<message>` followed by `at <file>:L:C: <statement>` |
 
@@ -18,8 +18,7 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 
 | Message | Cause | Fix |
 | --- | --- | --- |
-| `Syntax error line L:C – extraneous input '-' ...` | Unary minus after `*`, `/` or `%` (`a * -2`). | Use parentheses: `a * (-2)`. |
-| `operands must have the same type, got int and bool` | A comparison combined with `&&` or `\|\|` without parentheses (`a < 3 && b > 1`), or operands of different types. | Parenthesize each comparison; cast `int`/`float` operands. |
+| `operands must have the same type, got int and bool` | Operands of different types. | Cast `int`/`float` operands. |
 | `operands must have the same type, got float and int` | Mixing `int` and `float` (`x + 1` with `x` a `float`). | Write `1.0`, or cast: `(float) n`. |
 | `numeric operands expected, got bool` | Arithmetic or ordering on `bool` values. | Use `&&`, `\|\|`, `!`. |
 | `numeric operand expected, got bool` | Unary `-` on a `bool` value. | Use `!`. |
@@ -39,6 +38,7 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `fromfile can only be used in the init and then sections of a function` | Same for `fromfile`. | — |
 | `output '<o>' has several expressions, Chips 1.1 allows one` | `-> out(a, b)` in a block. | One expression per output. |
 | `duplicate output / parameter / sensor / actuator '<n>'` | Two outputs or parameters with the same name. | Rename. |
+| `missing system section` | The file has no `system` section (an empty file, or a library compiled on its own). | Add a `system` section, or include the file from one that has it. |
 | `'<name>' is already defined` | Two definitions (logical, physical, object or collective operation) with the same name. | Rename one of them. |
 | `definition '<D>' is not defined` | Instance of an unknown or later-defined block. | Define it before the system section. |
 | `block '<b>' is not declared` | Unknown instance in the system section. | Declare the instance first. |
@@ -56,9 +56,21 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `conflicting types inferred for 'input' ...` | `input` used with different types in one operation. | — |
 | `in a spread, 'input' can only be used in the initial values of the accumulator` | `input` in the body or the outputs of a `spread`. | Copy it into an accumulator variable: `spread (int d = input) ...`, then use `d`. |
 | `this statement is not allowed in the system section` | `ctx.x = ...`, `probe` or `fromfile` in the system section. | — |
+| `'<name>' cannot name a collective operation: it is reserved in the generated C++` | A collective operation named after a C++ keyword or a runtime function (`delete`, `log`). | Rename it. |
 | `unsupported statement in definition '<D>'` / `unsupported statement in collective definition '<D>'` | A statement the C++ generator does not translate yet. | Report it to the Chips developers. |
 
-Messages from the transformation to BIP that do not stop compilation but usually mean the model is wrong: `a dimension of <x> cannot be computed statically, 1 is used instead`, `no node linked to <block> holds a contextual variable named <x>`, `Cannot plug (feeding) ... already connected`, `Duplicate channel / contextual with name "<x>" ignored`.
+Errors of the transformation to BIP, reported once the loops of the system section are expanded:
+
+| Message | Cause |
+| --- | --- |
+| `<b>.<p> (input of <D>) is never fed` | A parameter neither fed nor plugged. |
+| `<b>.<o> (output of <D>) is never consumed` | An output plugged nowhere. |
+| `<b>.<p> (input of <D>) is fed n times` | A parameter fed or plugged several times. |
+| `<b>.<o> (output of <D>) is plugged into n inputs` | An output plugged into several parameters. |
+| `<b>.<p> is fed twice by <c>.<o>` | The same output plugged twice into the same parameter. |
+| `<b>.<p> (input of <D>) has shape <s>, but <c>.<o> (output of <E>) has shape <t>` | An output plugged into a parameter of another shape. |
+
+Every error found by the transformation to BIP stops the compilation, for example `a dimension of <x> cannot be computed statically`, `no node linked to <block> holds a contextual variable named <x>`, `Cannot plug (feeding) ... already connected` or `Duplicate channel / contextual with name "<x>" ignored`.
 
 ## Runtime errors
 

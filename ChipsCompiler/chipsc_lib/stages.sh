@@ -40,15 +40,26 @@ stage_chips_xmi() {
 }
 
 stage_bip_xmi() {
+    local log_file="$OUTPUT_DIR/BipXmiGeneratorDebug.log"
     run_step \
         "CHIPS XMI -> BIP XMI" \
-        "$OUTPUT_DIR/BipXmiGeneratorDebug.log" \
+        "$log_file" \
         "$ATL_RUNNER" \
         "$CHIPS_METAMODEL" \
         "$BIP_METAMODEL" \
         "$CHIPS_XMI_FILE" \
         "$ATL_TRANSFORMATION" \
         "$BIP_XMI_FILE"
+    if grep -qi "'ATL transformation error'" "$log_file"; then
+        echo
+        echo "PIPELINE FAILED"
+        echo "Step: CHIPS XMI -> BIP XMI"
+        echo "Log file: $log_file"
+        echo
+        grep -i "'ATL transformation error'" "$log_file" | sed "s/: 'ATL transformation [Ee]rror'$//" | remap_positions
+        echo
+        exit 1
+    fi
 }
 
 stage_prune() {

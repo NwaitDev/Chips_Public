@@ -10,7 +10,7 @@ A system section must be written at the end of each Chips file that is compiled.
 
 The whole section is evaluated once, at compile time: its variables, loops and conditions only describe the structure of the model and do not exist when it runs. Contextual assignments (`ctx.x = ...`) are not allowed in it.
 
-Expressions in the system section are evaluated on the parse tree, so chained `-` and `/` are grouped from the right: `10 - 3 - 2` is `9` (see [Expressions](expressions.md)). Use parentheses. (THATS BAD, I MUST CORRECT THAT)
+Expressions in the system section can use every operator and cast, with the same precedence and associativity as everywhere else: `10 - 3 - 2` is `5` (see [Expressions](expressions.md)).
 
 ## Instances
 
@@ -54,10 +54,12 @@ instance.in_param(other.output);
 instance.in_param((collectiveOp) other.output);
 ```
 
-- The output and the parameter must have the same type. Shapes are not checked at compile time: a shape difference stops the simulation when the value is received. (TO FIX SOMEDAY)
+- The output and the parameter must have the same type and the same shape. The shape is checked by the transformation to BIP when the shape of the output is known statically: when the output is a literal, a parameter, a contextual or a variable declared in `init` (possibly indexed), or a call to `ones`, `zeros` or `range` with constant arguments. Otherwise, a shape difference stops the simulation when the value is received.
 - A `sensor` parameter must be fed by an `actuator` output, and an `actuator` output can only feed `sensor` parameters.
-- An output can only be plugged into one input parameter: dataflows are one-to-one. To send a value to several blocks, use a collective operation (second form, see [Collective operations](collectives.md)). The parser and the C++ generator do not reject an output plugged into two inputs. (TO FIX SOMEDAY)
-- Every parameter should be plugged or fed exactly once. The compiler does not check it: a parameter that is never fed keeps its block waiting forever. (SHOULD THROW AN ERROR SOMEDAY)
+- An output can only be plugged into one input parameter: dataflows are one-to-one. To send a value to several blocks, use a collective operation (second form, see [Collective operations](collectives.md)).
+- Every parameter must be plugged or fed exactly once, and every output must be plugged exactly once.
+
+These two rules are checked by the transformation to BIP, once the loops of the system section are expanded (see [Diagnostics](diagnostics.md)).
 
 ## Plugging channels
 

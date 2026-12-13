@@ -1,11 +1,15 @@
 #include "CodeGenListener.h"
 #include "Dictionary.hpp"
+#include "CppNames.h"
 
 #include <sstream>
 #include <cctype>
 #include <algorithm>
 #include <type_traits>
 #include <filesystem>
+
+using cpp_names::cppName;
+using cpp_names::escaped;
 
 
 namespace
@@ -86,7 +90,7 @@ namespace
 
 std::string CodeGenListener::contextualParamName(const std::string &name)
 {
-    return "ctx_" + name;
+    return "ctx_" + escaped(name);
 }
 
 ChipsGenerationError::ChipsGenerationError(std::size_t line, std::size_t column, const std::string &message)
@@ -305,7 +309,7 @@ std::string CodeGenListener::currentDefName() const
 CodeGenListener::ResolvedVariable CodeGenListener::resolveVariable(const std::string &name, antlr4::ParserRuleContext *where) const
 {
     if (isLocalOfCurrentDef(name))
-        return {name, name};
+        return {name, cppName(name)};
 
     const bool isParam = isParameterOfCurrentDef(name);
     const bool isInner = isInnerOfCurrentDef(name);
@@ -313,10 +317,10 @@ CodeGenListener::ResolvedVariable CodeGenListener::resolveVariable(const std::st
     if (isParam && isInner)
         fail(where, "'" + name + "' in '" + currentDefName() + "' is both a parameter and an internal variable; rename one of them");
     if (isParam)
-        return {name, name + "_in"};
+        return {name, escaped(name) + "_in"};
     if (isInner)
-        return {name, name + "_inner"};
-    return {name, name};
+        return {name, escaped(name) + "_inner"};
+    return {name, cppName(name)};
 }
 
 std::string CodeGenListener::resolveVariableReference(const std::string &name, antlr4::ParserRuleContext *where) const
@@ -641,7 +645,7 @@ std::string CodeGenListener::translateFromFile(ChipsParser::StatementFromFileCon
 std::string generateUniqueiterableName(const std::map<std::string, std::string>& used_names) {
     std::size_t idx = 0;
     while (true) {
-        std::string candidate = "i" + std::to_string(idx);
+        std::string candidate = "iter_" + std::to_string(idx);
         if (used_names.find(candidate) == used_names.end()) return candidate;
         ++idx;
     }
@@ -665,7 +669,7 @@ std::string CodeGenListener::translateLoop(ChipsParser::Loop_statementContext *c
             source += "[" + translateExpr(idx) + "]";
         }
 
-        oss << pad << "for (auto " << varName << " : chips_iterable(" << source << "))\n";
+        oss << pad << "for (auto " << cppName(varName) << " : chips_iterable(" << source << "))\n";
         oss << pad << "{\n";
         oss << translateStatements(ctx->statement(), indent + 4, true);
         oss << pad << "}\n";
@@ -696,7 +700,7 @@ std::string CodeGenListener::translateLoop(ChipsParser::Loop_statementContext *c
 
         oss << pad << "{\n";
         oss << pad << "    auto " << iterableName << " = " << source << "(" << argList << ")" + indices + ";\n";
-        oss << pad << "    for (chips_int " + genVar + " : " + iterableName + ") {\n";
+        oss << pad << "    for (chips_int " + cppName(genVar) + " : " + iterableName + ") {\n";
         oss << translateStatements(ctx->statement(), indent + 8, true);
         oss << pad << "    }\n";
         oss << pad << "}\n";
@@ -811,18 +815,18 @@ std::string CodeGenListener::translateDecl(ChipsParser::StatementDeclarationCont
 
         std::string out;
         if (!dims.empty())
-            out += pad + "chips_reset(" + varName + "_inner, " + shapedValue(chipsType, dims) + ");\n";
+            out += pad + "chips_reset(" + escaped(varName) + "_inner, " + shapedValue(chipsType, dims) + ");\n";
         if (ctx->ASSIGN())
-            out += pad + varName + "_inner = " + translateExpr(ctx->expr()) + ";\n";
+            out += pad + escaped(varName) + "_inner = " + translateExpr(ctx->expr()) + ";\n";
         return out;
     }
 
     if (!std::holds_alternative<ChipsParser::Collective_op_defContext *>(current_def))
         storeVar(current_def, varName, chipsType);
 
-    std::string out = pad + chipsType + " " + varName + " = " + shapedValue(chipsType, dims) + ";\n";
+    std::string out = pad + chipsType + " " + cppName(varName) + " = " + shapedValue(chipsType, dims) + ";\n";
     if (ctx->ASSIGN())
-        out += pad + varName + " = " + translateExpr(ctx->expr()) + ";\n";
+        out += pad + cppName(varName) + " = " + translateExpr(ctx->expr()) + ";\n";
     return out;
 }
 std::string CodeGenListener::translateAssignment(ChipsParser::StatementAssignmentContext *ctx, int indent)
@@ -841,7 +845,7 @@ std::string CodeGenListener::translateContextualAssignment(ChipsParser::Statemen
         fail(ctx, "'ctx." + varName + "' is not a contextual variable known by this function");
 
     std::ostringstream oss;
-    oss << pad << varName << "_ctx" << translateLhsSuffixes(ctx->suffixes()) << " = " << translateExpr(ctx->expr()) << ";\n";
+    oss << pad << escaped(varName) << "_ctx" << translateLhsSuffixes(ctx->suffixes()) << " = " << translateExpr(ctx->expr()) << ";\n";
     return oss.str();
 }
 std::string CodeGenListener::translateFunction(ChipsParser::FunctionContext *ctx)
@@ -864,86 +868,41 @@ std::string CodeGenListener::translateFunction(ChipsParser::FunctionContext *ctx
 
 std::string CodeGenListener::translateExpr(ChipsParser::ExprContext *ctx)
 {
-    if (auto *geq = dynamic_cast<ChipsParser::GEQContext *>(ctx))
-        return translateExpr0(geq->expr0()) + " >= " + translateExpr(geq->expr());
-
-    if (auto *gt = dynamic_cast<ChipsParser::GTContext *>(ctx))
-        return translateExpr0(gt->expr0()) + " > " + translateExpr(gt->expr());
-
-    if (auto *orctx = dynamic_cast<ChipsParser::ORContext *>(ctx))
-        return translateExpr0(orctx->expr0()) + " || " + translateExpr(orctx->expr());
-
-    if (auto *andctx = dynamic_cast<ChipsParser::ANDContext *>(ctx))
-        return translateExpr0(andctx->expr0()) + " && " + translateExpr(andctx->expr());
-
-    if (auto *lt = dynamic_cast<ChipsParser::LTContext *>(ctx))
-        return translateExpr0(lt->expr0()) + " < " + translateExpr(lt->expr());
-
-    if (auto *leq = dynamic_cast<ChipsParser::LEQContext *>(ctx))
-        return translateExpr0(leq->expr0()) + " <= " + translateExpr(leq->expr());
-
-    if (auto *neq = dynamic_cast<ChipsParser::NEQContext *>(ctx))
-        return translateExpr0(neq->expr0()) + " != " + translateExpr(neq->expr());
-
-    if (auto *eq = dynamic_cast<ChipsParser::EQContext *>(ctx))
-        return translateExpr0(eq->expr0()) + " == " + translateExpr(eq->expr());
-
-    if (auto *pass0 = dynamic_cast<ChipsParser::PassExpr0Context *>(ctx))
-        return translateExpr0(pass0->expr0());
-
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
-}
-
-std::string CodeGenListener::translateExpr0(ChipsParser::Expr0Context *ctx)
-{
-    if (auto *sub = dynamic_cast<ChipsParser::SUBContext *>(ctx))
-        return translateExpr01(sub->expr01()) + " - " + translateExpr0(sub->expr0());
-
-    if (auto *plus = dynamic_cast<ChipsParser::PLUSContext *>(ctx))
-        return translateExpr01(plus->expr01()) + " + " + translateExpr0(plus->expr0());
-
-    if (auto *pass01 = dynamic_cast<ChipsParser::PassExpr01Context *>(ctx))
-        return translateExpr01(pass01->expr01());
-
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
-}
-
-std::string CodeGenListener::translateExpr01(ChipsParser::Expr01Context *ctx)
-{
-    if (auto *neg = dynamic_cast<ChipsParser::NegateContext *>(ctx))
-        return "-" + translateExpr1(neg->expr1());
-
-    if (auto *pass1 = dynamic_cast<ChipsParser::PassExpr1Context *>(ctx))
-        return translateExpr1(pass1->expr1());
-
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
-}
-
-std::string CodeGenListener::translateExpr1(ChipsParser::Expr1Context *ctx)
-{
-    if (auto *div = dynamic_cast<ChipsParser::DIVContext *>(ctx))
-        return translateExpr2(div->expr2()) + " / " + translateExpr1(div->expr1());
+    if (auto *pass = dynamic_cast<ChipsParser::PassPrimaryContext *>(ctx))
+        return translatePrimary(pass->primary());
 
     if (auto *notexpr = dynamic_cast<ChipsParser::NOTContext *>(ctx))
-        return "!" + translateExpr2(notexpr->expr2());
+        return "!(" + translateExpr(notexpr->expr()) + ")";
 
-    if (auto *mod = dynamic_cast<ChipsParser::MODContext *>(ctx))
-        return translateExpr2(mod->expr2()) + " % " + translateExpr1(mod->expr1());
+    if (auto *neg = dynamic_cast<ChipsParser::NegateContext *>(ctx))
+        return "-(" + translateExpr(neg->expr()) + ")";
 
-    if (auto *mult = dynamic_cast<ChipsParser::MULTContext *>(ctx))
-        return translateExpr2(mult->expr2()) + " * " + translateExpr1(mult->expr1());
+    if (auto *casting = dynamic_cast<ChipsParser::CastAsContext *>(ctx))
+        return "static_cast<chips_" + casting->df_type()->getText() + ">(" + translateExpr(casting->expr()) + ")";
 
-    if (auto *pass2 = dynamic_cast<ChipsParser::PassExpr2Context *>(ctx))
-        return translateExpr2(pass2->expr2());
+    if (auto *op = dynamic_cast<ChipsParser::MulDivModContext *>(ctx))
+        return "(" + translateExpr(op->expr(0)) + " " + op->op->getText() + " " + translateExpr(op->expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::AddSubContext *>(ctx))
+        return "(" + translateExpr(op->expr(0)) + " " + op->op->getText() + " " + translateExpr(op->expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::CompareContext *>(ctx))
+        return "(" + translateExpr(op->expr(0)) + " " + op->op->getText() + " " + translateExpr(op->expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::EqualityContext *>(ctx))
+        return "(" + translateExpr(op->expr(0)) + " " + op->op->getText() + " " + translateExpr(op->expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::ANDContext *>(ctx))
+        return "(" + translateExpr(op->expr(0)) + " && " + translateExpr(op->expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::ORContext *>(ctx))
+        return "(" + translateExpr(op->expr(0)) + " || " + translateExpr(op->expr(1)) + ")";
 
     fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
 }
 
-std::string CodeGenListener::translateExpr2(ChipsParser::Expr2Context *ctx)
+std::string CodeGenListener::translatePrimary(ChipsParser::PrimaryContext *ctx)
 {
-    if (auto *casting = dynamic_cast<ChipsParser::CastAsContext *>(ctx))
-        return "static_cast<chips_" + casting->cast()->df_type()->getText() + ">(" + translateExpr(casting->cast()->expr()) + ")";
-
     if (auto *fctcall = dynamic_cast<ChipsParser::FunctionContext *>(ctx))
         return translateFunction(fctcall);
 
@@ -967,7 +926,7 @@ std::string CodeGenListener::translateExpr2(ChipsParser::Expr2Context *ctx)
         const std::string varName = ctxvar->IDENTIFIER()->getText();
         if (!isContextualOfCurrentDef(varName))
             fail(ctxvar, "'ctx." + varName + "' is not a contextual variable known by '" + currentDefName() + "'");
-        return varName + "_ctx" + translateSuffixes(ctxvar->suffixes());
+        return escaped(varName) + "_ctx" + translateSuffixes(ctxvar->suffixes());
     }
 
     fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
@@ -1001,79 +960,33 @@ ChipsParser::Df_typeContext *CodeGenListener::pdfParameterType(ChipsParser::Pdf_
 
 std::string CodeGenListener::chipsTypeFor(ChipsParser::ExprContext *ctx)
 {
-    if (auto *geq = dynamic_cast<ChipsParser::GEQContext *>(ctx))
-        return "chips_bool";
-    if (auto *gt = dynamic_cast<ChipsParser::GTContext *>(ctx))
-        return "chips_bool";
-    if (auto *orctx = dynamic_cast<ChipsParser::ORContext *>(ctx))
-        return "chips_bool";
-    if (auto *andctx = dynamic_cast<ChipsParser::ANDContext *>(ctx))
-        return "chips_bool";
-    if (auto *lt = dynamic_cast<ChipsParser::LTContext *>(ctx))
-        return "chips_bool";
-    if (auto *leq = dynamic_cast<ChipsParser::LEQContext *>(ctx))
-        return "chips_bool";
-    if (auto *neq = dynamic_cast<ChipsParser::NEQContext *>(ctx))
-        return "chips_bool";
-    if (auto *eq = dynamic_cast<ChipsParser::EQContext *>(ctx))
-        return "chips_bool";
+    if (auto *pass = dynamic_cast<ChipsParser::PassPrimaryContext *>(ctx))
+        return chipsTypeFor(pass->primary());
 
-    if (auto *pass0 = dynamic_cast<ChipsParser::PassExpr0Context *>(ctx))
-        return chipsTypeFor(pass0->expr0());
-
-    return "/* unknown type */";
-}
-
-std::string CodeGenListener::chipsTypeFor(ChipsParser::Expr0Context *ctx)
-{
-    if (auto *sub = dynamic_cast<ChipsParser::SUBContext *>(ctx))
-        return chipsTypeFor(sub->expr01());
-
-    if (auto *plus = dynamic_cast<ChipsParser::PLUSContext *>(ctx))
-        return chipsTypeFor(plus->expr01());
-
-    if (auto *pass01 = dynamic_cast<ChipsParser::PassExpr01Context *>(ctx))
-        return chipsTypeFor(pass01->expr01());
-
-    return "/* unknown type */";
-}
-
-std::string CodeGenListener::chipsTypeFor(ChipsParser::Expr01Context *ctx)
-{
     if (auto *neg = dynamic_cast<ChipsParser::NegateContext *>(ctx))
-        return chipsTypeFor(neg->expr1());
+        return chipsTypeFor(neg->expr());
 
-    if (auto *pass1 = dynamic_cast<ChipsParser::PassExpr1Context *>(ctx))
-        return chipsTypeFor(pass1->expr1());
+    if (auto *casting = dynamic_cast<ChipsParser::CastAsContext *>(ctx))
+        return "chips_" + casting->df_type()->getText();
 
-    return "/* unknown type */";
-}
+    if (auto *op = dynamic_cast<ChipsParser::MulDivModContext *>(ctx))
+        return chipsTypeFor(op->expr(0));
 
-std::string CodeGenListener::chipsTypeFor(ChipsParser::Expr1Context *ctx)
-{
-    if (auto *div = dynamic_cast<ChipsParser::DIVContext *>(ctx))
-        return chipsTypeFor(div->expr2());
+    if (auto *op = dynamic_cast<ChipsParser::AddSubContext *>(ctx))
+        return chipsTypeFor(op->expr(0));
 
-    if (auto *notexpr = dynamic_cast<ChipsParser::NOTContext *>(ctx))
+    if (dynamic_cast<ChipsParser::NOTContext *>(ctx) ||
+        dynamic_cast<ChipsParser::CompareContext *>(ctx) ||
+        dynamic_cast<ChipsParser::EqualityContext *>(ctx) ||
+        dynamic_cast<ChipsParser::ANDContext *>(ctx) ||
+        dynamic_cast<ChipsParser::ORContext *>(ctx))
         return "chips_bool";
 
-    if (auto *mod = dynamic_cast<ChipsParser::MODContext *>(ctx))
-        return chipsTypeFor(mod->expr2());
-
-    if (auto *mult = dynamic_cast<ChipsParser::MULTContext *>(ctx))
-        return chipsTypeFor(mult->expr2());
-
-    if (auto *pass2 = dynamic_cast<ChipsParser::PassExpr2Context *>(ctx))
-        return chipsTypeFor(pass2->expr2());
-
     return "/* unknown type */";
 }
 
-std::string CodeGenListener::chipsTypeFor(ChipsParser::Expr2Context *ctx)
+std::string CodeGenListener::chipsTypeFor(ChipsParser::PrimaryContext *ctx)
 {
-    if (auto *casting = dynamic_cast<ChipsParser::CastAsContext *>(ctx))
-        return "chips_" + casting->cast()->df_type()->getText();
-
     if (auto *fctcall = dynamic_cast<ChipsParser::FunctionContext *>(ctx))
     {
         const auto &args = fctcall->expr();
@@ -1132,7 +1045,7 @@ std::string CodeGenListener::translateParams(const std::vector<ChipsParser::Df_p
     for (auto *p : params)
     {
         const std::string name = p->IDENTIFIER()->getText();
-        decls.emplace_back(name, "[[maybe_unused]] " + dfTypeName(p->df_type()) + "& " + name + "_in");
+        decls.emplace_back(name, "[[maybe_unused]] " + dfTypeName(p->df_type()) + "& " + escaped(name) + "_in");
     }
     return joinSortedByName(decls);
 }
@@ -1143,7 +1056,7 @@ std::string CodeGenListener::translateParams(const std::vector<ChipsParser::Pdf_
     for (auto *p : params)
     {
         const std::string name = p->IDENTIFIER()->getText();
-        decls.emplace_back(name, "[[maybe_unused]] " + dfTypeName(pdfParameterType(p)) + "& " + name + "_in");
+        decls.emplace_back(name, "[[maybe_unused]] " + dfTypeName(pdfParameterType(p)) + "& " + escaped(name) + "_in");
     }
     return joinSortedByName(decls);
 }
@@ -1154,7 +1067,7 @@ std::string CodeGenListener::translateContextualParams()
     const auto it = fn_contextuals_.find(current_def);
     if (it != fn_contextuals_.end())
         for (const auto &[name, type] : it->second)
-            decls.emplace_back(name, "[[maybe_unused]] " + type + "& " + name + "_ctx");
+            decls.emplace_back(name, "[[maybe_unused]] " + type + "& " + escaped(name) + "_ctx");
     return joinSortedByName(decls);
 }
 std::string CodeGenListener::translateOutputs(const std::vector<ChipsParser::Named_outputContext *> &outputs)
@@ -1163,7 +1076,7 @@ std::string CodeGenListener::translateOutputs(const std::vector<ChipsParser::Nam
     for (auto *o : outputs)
     {
         const std::string name = o->IDENTIFIER()->getText();
-        decls.emplace_back(name, "[[maybe_unused]] " + chipsTypeFor(o->expr(0)) + "& " + name + "_out");
+        decls.emplace_back(name, "[[maybe_unused]] " + chipsTypeFor(o->expr(0)) + "& " + escaped(name) + "_out");
     }
     return joinSortedByName(decls);
 }
@@ -1188,7 +1101,7 @@ std::string CodeGenListener::translateOutputs(const std::vector<ChipsParser::P_n
             firstExpr = namedOut->expr(0);
         }
 
-        decls.emplace_back(name, "[[maybe_unused]] " + chipsTypeFor(firstExpr) + "& " + name + "_out");
+        decls.emplace_back(name, "[[maybe_unused]] " + chipsTypeFor(firstExpr) + "& " + escaped(name) + "_out");
     }
     return joinSortedByName(decls);
 }
@@ -1202,7 +1115,7 @@ std::string CodeGenListener::outputText(){
     {
         for(auto *output : std::get<ChipsParser::L_function_defContext*>(current_def)->named_output())
         {
-            out += statementGuard(output, 4, sourceText(output)) + pad + "chips_reset(" + output->IDENTIFIER()->getText() + "_out, " + translateExpr(output->expr()[0]) + ");\n";
+            out += statementGuard(output, 4, sourceText(output)) + pad + "chips_reset(" + escaped(output->IDENTIFIER()->getText()) + "_out, " + translateExpr(output->expr()[0]) + ");\n";
         }
     }
     if (std::holds_alternative<ChipsParser::P_function_defContext*>(current_def))
@@ -1214,13 +1127,13 @@ std::string CodeGenListener::outputText(){
             if (auto *actuator = dynamic_cast<ChipsParser::ActuatorOutputContext *>(output))
             {
                 firstExpr = actuator->expr(0);
-                out += statementGuard(actuator, 4, sourceText(actuator)) + pad + "chips_reset(" + actuator->IDENTIFIER()->getText() + "_out, " + translateExpr(firstExpr) + ");\n";
+                out += statementGuard(actuator, 4, sourceText(actuator)) + pad + "chips_reset(" + escaped(actuator->IDENTIFIER()->getText()) + "_out, " + translateExpr(firstExpr) + ");\n";
             }
             else if (auto *fctOut = dynamic_cast<ChipsParser::FunctionOutputContext *>(output))
             {
                 auto *namedOut = fctOut->named_output();
                 firstExpr = namedOut->expr(0);
-                out += statementGuard(namedOut, 4, sourceText(namedOut)) + pad + "chips_reset(" + namedOut->IDENTIFIER()->getText() + "_out, " + translateExpr(firstExpr) + ");\n";
+                out += statementGuard(namedOut, 4, sourceText(namedOut)) + pad + "chips_reset(" + escaped(namedOut->IDENTIFIER()->getText()) + "_out, " + translateExpr(firstExpr) + ");\n";
             }
         }
     }
@@ -1380,8 +1293,8 @@ void CodeGenListener::exitL_function_def(ChipsParser::L_function_defContext *ctx
         translateOutputs(ctx->named_output()),
         probeParams(ctx)};
 
-    emitFunction("init_" + name, signature, initBody);
-    emitFunction("then_" + name, signature, thenBody);
+    emitFunction("init_" + escaped(name), signature, initBody);
+    emitFunction("then_" + escaped(name), signature, thenBody);
     emitDefaults(name, translateParams(ctx->df_parameter_decl()), ctx->df_parameter_decl());
 }
 void CodeGenListener::exitP_function_def(ChipsParser::P_function_defContext *ctx)
@@ -1404,8 +1317,8 @@ void CodeGenListener::exitP_function_def(ChipsParser::P_function_defContext *ctx
         translateOutputs(ctx->p_named_output()),
         probeParams(ctx)};
 
-    emitFunction("init_" + name, signature, initBody);
-    emitFunction("then_" + name, signature, thenBody);
+    emitFunction("init_" + escaped(name), signature, initBody);
+    emitFunction("then_" + escaped(name), signature, thenBody);
     emitDefaults(name, translateParams(ctx->pdf_parameter_decl()), ctx->pdf_parameter_decl());
 }
 
@@ -1423,8 +1336,8 @@ void CodeGenListener::emitDefaults(const std::string &name, const std::string &s
 
     std::string body;
     for (auto *p : defaulted)
-        body += statementGuard(p, 4, sourceText(p)) + "    " + p->IDENTIFIER()->getText() + "_in = " + translateExpr(p->expr()) + ";\n";
-    emitFunction("defaults_" + name, {signature}, body);
+        body += statementGuard(p, 4, sourceText(p)) + "    " + escaped(p->IDENTIFIER()->getText()) + "_in = " + translateExpr(p->expr()) + ";\n";
+    emitFunction("defaults_" + escaped(name), {signature}, body);
 }
 
 // ---------- Collective function definition relative ----------
@@ -1502,12 +1415,13 @@ std::string CodeGenListener::translateCLoop(ChipsParser::C_loop_statementContext
 
     if (loopIn->c_expr().empty())
     {
+        source = collectiveVariable(source);
         for (auto *idx : loopIn->c_suffixes()->c_stopless_expr())
         {
             source += "[" + translateCStoplessExpr(idx) + "]";
         }
 
-        oss << pad << "for (auto " << varName << " : chips_iterable(" << source << "))\n";
+        oss << pad << "for (auto " << cppName(varName) << " : chips_iterable(" << source << "))\n";
         oss << pad << "{\n";
         oss << translateCStatements(ctx->c_statement(), indent + 4);
         oss << pad << "}\n";
@@ -1520,14 +1434,14 @@ std::string CodeGenListener::translateCLoop(ChipsParser::C_loop_statementContext
         {
             if (i)
                 argList += ", ";
-            argList += tokens_.getText(args[i]);
+            argList += translateCExpr(args[i]);
         }
 
         std::string genVar = varName;
         std::string indices("");
         for (auto *idx : loopIn->c_suffixes()->c_stopless_expr())
         {
-            indices += "[" + tokens_.getText(idx) + "]";
+            indices += "[" + translateCStoplessExpr(idx) + "]";
         }
 
         std::string iterableName = generateUniqueiterableName(vars_for_def_[current_def]);
@@ -1535,7 +1449,7 @@ std::string CodeGenListener::translateCLoop(ChipsParser::C_loop_statementContext
 
         oss << pad << "{\n";
         oss << pad << "    auto " << iterableName << " = " << source << "(" << argList << ")" + indices + ";\n";
-        oss << pad << "    for (chips_int " + genVar + " : " + iterableName + ") {\n";
+        oss << pad << "    for (chips_int " + cppName(genVar) + " : " + iterableName + ") {\n";
         oss << translateCStatements(ctx->c_statement(), indent + 8);
         oss << pad << "    }\n";
         oss << pad << "}\n";
@@ -1584,20 +1498,15 @@ std::string CodeGenListener::translateCDecl(ChipsParser::Cdf_full_declarationCon
         for (auto *e : suffixes->c_stopless_expr())
             dims.push_back(translateCStoplessExpr(e));
 
-    std::string out = pad + chipsType + " " + varName + " = " + shapedValue(chipsType, dims) + ";\n";
+    std::string out = pad + chipsType + " " + cppName(varName) + " = " + shapedValue(chipsType, dims) + ";\n";
     if (ctx->ASSIGN())
-        out += pad + varName + " = " + translateCExpr(ctx->c_expr()) + ";\n";
+        out += pad + cppName(varName) + " = " + translateCExpr(ctx->c_expr()) + ";\n";
     return out;
 }
 std::string CodeGenListener::translateCAssignment(ChipsParser::CollectiveAssignmentContext *ctx, int indent)
 {
     std::string pad(indent, ' ');
-    std::string varName = ctx->IDENTIFIER()->getText();
-    auto varmap = vars_for_def_[std::get<ChipsParser::Collective_op_defContext*>(current_def)];
-    if (varmap.count(varName) == 0)
-    {
-        varName = std::string("_accumulator.")+varName;
-    }
+    std::string varName = collectiveVariable(ctx->IDENTIFIER()->getText());
     std::string lhs = varName + translateCLhsSuffixes(ctx->c_suffixes());
 
     if (dynamic_cast<ChipsParser::StopContext *>(ctx->c_expr()))
@@ -1653,11 +1562,6 @@ std::string CodeGenListener::translateCFunctionCall(ChipsParser::FunctionCallCon
     return out.str();
 }
 
-std::string CodeGenListener::translateCCast(ChipsParser::C_castContext *ctx)
-{
-    return "static_cast<chips_" + ctx->df_type()->getText() + ">(" + translateCStoplessExpr(ctx->c_stopless_expr()) + ")";
-}
-
 std::string CodeGenListener::translateCExpr(ChipsParser::C_exprContext *ctx)
 {
     if (auto *stopless = dynamic_cast<ChipsParser::CStoplessExpressionContext *>(ctx))
@@ -1671,77 +1575,35 @@ std::string CodeGenListener::translateCExpr(ChipsParser::C_exprContext *ctx)
 
 std::string CodeGenListener::translateCStoplessExpr(ChipsParser::C_stopless_exprContext *ctx)
 {
-    if (auto *lt = dynamic_cast<ChipsParser::CLTContext *>(ctx))
-        return translateCStoplessExpr0(lt->c_stopless_expr0()) + " < " + translateCStoplessExpr(lt->c_stopless_expr());
-
-    if (auto *gt = dynamic_cast<ChipsParser::CGTContext *>(ctx))
-        return translateCStoplessExpr0(gt->c_stopless_expr0()) + " > " + translateCStoplessExpr(gt->c_stopless_expr());
-
-    if (auto *leq = dynamic_cast<ChipsParser::CLEQContext *>(ctx))
-        return translateCStoplessExpr0(leq->c_stopless_expr0()) + " <= " + translateCStoplessExpr(leq->c_stopless_expr());
-
-    if (auto *geq = dynamic_cast<ChipsParser::CGEQContext *>(ctx))
-        return translateCStoplessExpr0(geq->c_stopless_expr0()) + " >= " + translateCStoplessExpr(geq->c_stopless_expr());
-
-    if (auto *neq = dynamic_cast<ChipsParser::CNEQContext *>(ctx))
-        return translateCStoplessExpr0(neq->c_stopless_expr0()) + " != " + translateCStoplessExpr(neq->c_stopless_expr());
-
-    if (auto *eq = dynamic_cast<ChipsParser::CEQContext *>(ctx))
-        return translateCStoplessExpr0(eq->c_stopless_expr0()) + " == " + translateCStoplessExpr(eq->c_stopless_expr());
-
-    if (auto *andctx = dynamic_cast<ChipsParser::CANDContext *>(ctx))
-        return translateCStoplessExpr0(andctx->c_stopless_expr0()) + " && " + translateCStoplessExpr(andctx->c_stopless_expr());
-
-    if (auto *orctx = dynamic_cast<ChipsParser::CORContext *>(ctx))
-        return translateCStoplessExpr0(orctx->c_stopless_expr0()) + " || " + translateCStoplessExpr(orctx->c_stopless_expr());
-
-    if (auto *pass0 = dynamic_cast<ChipsParser::PassCExpr0Context *>(ctx))
-        return translateCStoplessExpr0(pass0->c_stopless_expr0());
-
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
-}
-
-std::string CodeGenListener::translateCStoplessExpr0(ChipsParser::C_stopless_expr0Context *ctx)
-{
-    if (auto *sub = dynamic_cast<ChipsParser::CSUBContext *>(ctx))
-        return translateCStoplessExpr01(sub->c_stopless_expr01()) + " - " + translateCStoplessExpr0(sub->c_stopless_expr0());
-
-    if (auto *plus = dynamic_cast<ChipsParser::CPLUSContext *>(ctx))
-        return translateCStoplessExpr01(plus->c_stopless_expr01()) + " + " + translateCStoplessExpr0(plus->c_stopless_expr0());
-
-    if (auto *pass01 = dynamic_cast<ChipsParser::PassCExpr01Context *>(ctx))
-        return translateCStoplessExpr01(pass01->c_stopless_expr01());
-
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
-}
-
-std::string CodeGenListener::translateCStoplessExpr01(ChipsParser::C_stopless_expr01Context *ctx)
-{
-    if (auto *neg = dynamic_cast<ChipsParser::CNegateContext *>(ctx))
-        return "-" + translateCStoplessExpr1(neg->c_stopless_expr1());
-
-    if (auto *pass1 = dynamic_cast<ChipsParser::PassCExpr1Context *>(ctx))
-        return translateCStoplessExpr1(pass1->c_stopless_expr1());
-
-    fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
-}
-
-std::string CodeGenListener::translateCStoplessExpr1(ChipsParser::C_stopless_expr1Context *ctx)
-{
-    if (auto *div = dynamic_cast<ChipsParser::CDIVContext *>(ctx))
-        return translateCStoplessExpr2(div->c_stopless_expr2()) + " / " + translateCStoplessExpr1(div->c_stopless_expr1());
+    if (auto *pass = dynamic_cast<ChipsParser::PassCPrimaryContext *>(ctx))
+        return translateCPrimary(pass->c_primary());
 
     if (auto *notexpr = dynamic_cast<ChipsParser::CNOTContext *>(ctx))
-        return "!" + translateCStoplessExpr2(notexpr->c_stopless_expr2());
+        return "!(" + translateCStoplessExpr(notexpr->c_stopless_expr()) + ")";
 
-    if (auto *mod = dynamic_cast<ChipsParser::CMODContext *>(ctx))
-        return translateCStoplessExpr2(mod->c_stopless_expr2()) + " % " + translateCStoplessExpr1(mod->c_stopless_expr1());
+    if (auto *neg = dynamic_cast<ChipsParser::CNegateContext *>(ctx))
+        return "-(" + translateCStoplessExpr(neg->c_stopless_expr()) + ")";
 
-    if (auto *mult = dynamic_cast<ChipsParser::CMULTContext *>(ctx))
-        return translateCStoplessExpr2(mult->c_stopless_expr2()) + " * " + translateCStoplessExpr1(mult->c_stopless_expr1());
+    if (auto *casting = dynamic_cast<ChipsParser::CCastAsContext *>(ctx))
+        return "static_cast<chips_" + casting->df_type()->getText() + ">(" + translateCStoplessExpr(casting->c_stopless_expr()) + ")";
 
-    if (auto *pass2 = dynamic_cast<ChipsParser::PassCExpr2Context *>(ctx))
-        return translateCStoplessExpr2(pass2->c_stopless_expr2());
+    if (auto *op = dynamic_cast<ChipsParser::CMulDivModContext *>(ctx))
+        return "(" + translateCStoplessExpr(op->c_stopless_expr(0)) + " " + op->op->getText() + " " + translateCStoplessExpr(op->c_stopless_expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::CAddSubContext *>(ctx))
+        return "(" + translateCStoplessExpr(op->c_stopless_expr(0)) + " " + op->op->getText() + " " + translateCStoplessExpr(op->c_stopless_expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::CCompareContext *>(ctx))
+        return "(" + translateCStoplessExpr(op->c_stopless_expr(0)) + " " + op->op->getText() + " " + translateCStoplessExpr(op->c_stopless_expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::CEqualityContext *>(ctx))
+        return "(" + translateCStoplessExpr(op->c_stopless_expr(0)) + " " + op->op->getText() + " " + translateCStoplessExpr(op->c_stopless_expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::CANDContext *>(ctx))
+        return "(" + translateCStoplessExpr(op->c_stopless_expr(0)) + " && " + translateCStoplessExpr(op->c_stopless_expr(1)) + ")";
+
+    if (auto *op = dynamic_cast<ChipsParser::CORContext *>(ctx))
+        return "(" + translateCStoplessExpr(op->c_stopless_expr(0)) + " || " + translateCStoplessExpr(op->c_stopless_expr(1)) + ")";
 
     fail(ctx, "unhandled expression \'" + ctx->getText() + "\'");
 }
@@ -1760,11 +1622,8 @@ namespace
 }
 
 
-std::string CodeGenListener::translateCStoplessExpr2(ChipsParser::C_stopless_expr2Context *ctx)
+std::string CodeGenListener::translateCPrimary(ChipsParser::C_primaryContext *ctx)
 {
-    if (auto *casting = dynamic_cast<ChipsParser::CCastAsContext *>(ctx))
-        return translateCCast(casting->c_cast());
-
     if (auto *fctcall = dynamic_cast<ChipsParser::FunctionCallContext *>(ctx))
         return translateCFunctionCall(fctcall);
 
@@ -1794,14 +1653,7 @@ std::string CodeGenListener::translateCStoplessExpr2(ChipsParser::C_stopless_exp
 
     if (auto *variable = dynamic_cast<ChipsParser::CVariableExpressionContext *>(ctx))
     {
-        std::string varName = variable->IDENTIFIER()->getText();
-
-        auto varmap = vars_for_def_[std::get<ChipsParser::Collective_op_defContext*>(current_def)];
-        if (varmap.count(varName) == 0)
-        {
-            varName = std::string("_accumulator.")+varName;
-        }
-        return varName + translateCSuffixes(variable->c_suffixes());
+        return collectiveVariable(variable->IDENTIFIER()->getText()) + translateCSuffixes(variable->c_suffixes());
     }
         
 
@@ -1845,7 +1697,7 @@ std::string CodeGenListener::translateCStoplessExpr2(ChipsParser::C_stopless_exp
                     [&](const std::pair<std::string, std::string> &p) { return p.second == chanName; });
 
                 if (isDeclaredChannel)
-                    chanName = chanName + "_acc";
+                    chanName = escaped(chanName) + "_acc";
             }
 
             const auto &fields = cctx->c_signature()->cdf_defaulted_decl();
@@ -1860,7 +1712,7 @@ std::string CodeGenListener::translateCStoplessExpr2(ChipsParser::C_stopless_exp
             }
         }
 
-        return chanName + "." + fieldName + translateCSuffixes(accu->c_suffixes());
+        return chanName + "." + cppName(fieldName) + translateCSuffixes(accu->c_suffixes());
     }
 
     if (auto *parens = dynamic_cast<ChipsParser::CParenthesisContext *>(ctx))
@@ -1882,71 +1734,33 @@ std::string CodeGenListener::chipsTypeFor(ChipsParser::C_exprContext *ctx)
 
 std::string CodeGenListener::chipsTypeFor(ChipsParser::C_stopless_exprContext *ctx)
 {
-    if (dynamic_cast<ChipsParser::CLTContext *>(ctx))  return "chips_bool";
-    if (dynamic_cast<ChipsParser::CGTContext *>(ctx))  return "chips_bool";
-    if (dynamic_cast<ChipsParser::CLEQContext *>(ctx)) return "chips_bool";
-    if (dynamic_cast<ChipsParser::CGEQContext *>(ctx)) return "chips_bool";
-    if (dynamic_cast<ChipsParser::CNEQContext *>(ctx)) return "chips_bool";
-    if (dynamic_cast<ChipsParser::CEQContext *>(ctx))  return "chips_bool";
-    if (dynamic_cast<ChipsParser::CANDContext *>(ctx)) return "chips_bool";
-    if (dynamic_cast<ChipsParser::CORContext *>(ctx))  return "chips_bool";
+    if (auto *pass = dynamic_cast<ChipsParser::PassCPrimaryContext *>(ctx))
+        return chipsTypeFor(pass->c_primary());
 
-    if (auto *pass0 = dynamic_cast<ChipsParser::PassCExpr0Context *>(ctx))
-        return chipsTypeFor(pass0->c_stopless_expr0());
-
-    return "/* unknown type */";
-}
-
-std::string CodeGenListener::chipsTypeFor(ChipsParser::C_stopless_expr0Context *ctx)
-{
-    if (auto *sub = dynamic_cast<ChipsParser::CSUBContext *>(ctx))
-        return chipsTypeFor(sub->c_stopless_expr01());
-
-    if (auto *plus = dynamic_cast<ChipsParser::CPLUSContext *>(ctx))
-        return chipsTypeFor(plus->c_stopless_expr01());
-
-    if (auto *pass01 = dynamic_cast<ChipsParser::PassCExpr01Context *>(ctx))
-        return chipsTypeFor(pass01->c_stopless_expr01());
-
-    return "/* unknown type */";
-}
-
-std::string CodeGenListener::chipsTypeFor(ChipsParser::C_stopless_expr01Context *ctx)
-{
     if (auto *neg = dynamic_cast<ChipsParser::CNegateContext *>(ctx))
-        return chipsTypeFor(neg->c_stopless_expr1());
+        return chipsTypeFor(neg->c_stopless_expr());
 
-    if (auto *pass1 = dynamic_cast<ChipsParser::PassCExpr1Context *>(ctx))
-        return chipsTypeFor(pass1->c_stopless_expr1());
+    if (auto *casting = dynamic_cast<ChipsParser::CCastAsContext *>(ctx))
+        return "chips_" + casting->df_type()->getText();
 
-    return "/* unknown type */";
-}
+    if (auto *op = dynamic_cast<ChipsParser::CMulDivModContext *>(ctx))
+        return chipsTypeFor(op->c_stopless_expr(0));
 
-std::string CodeGenListener::chipsTypeFor(ChipsParser::C_stopless_expr1Context *ctx)
-{
-    if (auto *div = dynamic_cast<ChipsParser::CDIVContext *>(ctx))
-        return chipsTypeFor(div->c_stopless_expr2());
+    if (auto *op = dynamic_cast<ChipsParser::CAddSubContext *>(ctx))
+        return chipsTypeFor(op->c_stopless_expr(0));
 
-    if (dynamic_cast<ChipsParser::CNOTContext *>(ctx))
+    if (dynamic_cast<ChipsParser::CNOTContext *>(ctx) ||
+        dynamic_cast<ChipsParser::CCompareContext *>(ctx) ||
+        dynamic_cast<ChipsParser::CEqualityContext *>(ctx) ||
+        dynamic_cast<ChipsParser::CANDContext *>(ctx) ||
+        dynamic_cast<ChipsParser::CORContext *>(ctx))
         return "chips_bool";
 
-    if (auto *mod = dynamic_cast<ChipsParser::CMODContext *>(ctx))
-        return chipsTypeFor(mod->c_stopless_expr2());
-
-    if (auto *mult = dynamic_cast<ChipsParser::CMULTContext *>(ctx))
-        return chipsTypeFor(mult->c_stopless_expr2());
-
-    if (auto *pass2 = dynamic_cast<ChipsParser::PassCExpr2Context *>(ctx))
-        return chipsTypeFor(pass2->c_stopless_expr2());
-
     return "/* unknown type */";
 }
 
-std::string CodeGenListener::chipsTypeFor(ChipsParser::C_stopless_expr2Context *ctx)
+std::string CodeGenListener::chipsTypeFor(ChipsParser::C_primaryContext *ctx)
 {
-    if (auto *casting = dynamic_cast<ChipsParser::CCastAsContext *>(ctx))
-        return "chips_" + casting->c_cast()->df_type()->getText();
-
     if (auto *fctcall = dynamic_cast<ChipsParser::FunctionCallContext *>(ctx))
     {
         const auto &args = fctcall->c_expr();
@@ -1999,7 +1813,6 @@ std::string CodeGenListener::chipsTypeFor(ChipsParser::C_stopless_expr2Context *
     return "/* unknown type */";
 }
 
-
 // ---------- CodeGenListener.cpp ----------
 
 void CodeGenListener::collectInputContexts(antlr4::tree::ParseTree *node, std::vector<ChipsParser::INPUTContext*> &out)
@@ -2017,20 +1830,17 @@ std::string CodeGenListener::inferInputTypeLocal(ChipsParser::INPUTContext *inpu
     antlr4::tree::ParseTree *node   = inputCtx;
     antlr4::tree::ParseTree *parent = node->parent;
 
+    const auto other = [&](ChipsParser::C_stopless_exprContext *l, ChipsParser::C_stopless_exprContext *r)
+    {
+        return static_cast<antlr4::tree::ParseTree *>(l) == node ? chipsTypeFor(r) : chipsTypeFor(l);
+    };
+
     while (parent)
     {
-        if (auto *op = dynamic_cast<ChipsParser::CMULTContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr2()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr1())
-                       : chipsTypeFor(op->c_stopless_expr2());
-
-        if (auto *op = dynamic_cast<ChipsParser::CDIVContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr2()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr1())
-                       : chipsTypeFor(op->c_stopless_expr2());
-
-        if (dynamic_cast<ChipsParser::CMODContext *>(parent))
-            return "chips_int";
+        if (auto *op = dynamic_cast<ChipsParser::CMulDivModContext *>(parent))
+            return op->op->getType() == ChipsParser::MOD
+                       ? "chips_int"
+                       : other(op->c_stopless_expr(0), op->c_stopless_expr(1));
 
         if (dynamic_cast<ChipsParser::CNOTContext *>(parent))
             return "chips_bool";
@@ -2042,43 +1852,20 @@ std::string CodeGenListener::inferInputTypeLocal(ChipsParser::INPUTContext *inpu
             continue;
         }
 
-        if (auto *op = dynamic_cast<ChipsParser::CPLUSContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr01()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr0())
-                       : chipsTypeFor(op->c_stopless_expr01());
-
-        if (auto *op = dynamic_cast<ChipsParser::CSUBContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr01()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr0())
-                       : chipsTypeFor(op->c_stopless_expr01());
+        if (auto *op = dynamic_cast<ChipsParser::CAddSubContext *>(parent))
+            return other(op->c_stopless_expr(0), op->c_stopless_expr(1));
 
         if (dynamic_cast<ChipsParser::CANDContext *>(parent) || dynamic_cast<ChipsParser::CORContext *>(parent))
             return "chips_bool";
 
-        if (auto *op = dynamic_cast<ChipsParser::CLTContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr0()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr()) : chipsTypeFor(op->c_stopless_expr0());
-        if (auto *op = dynamic_cast<ChipsParser::CGTContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr0()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr()) : chipsTypeFor(op->c_stopless_expr0());
-        if (auto *op = dynamic_cast<ChipsParser::CLEQContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr0()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr()) : chipsTypeFor(op->c_stopless_expr0());
-        if (auto *op = dynamic_cast<ChipsParser::CGEQContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr0()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr()) : chipsTypeFor(op->c_stopless_expr0());
-        if (auto *op = dynamic_cast<ChipsParser::CNEQContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr0()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr()) : chipsTypeFor(op->c_stopless_expr0());
-        if (auto *op = dynamic_cast<ChipsParser::CEQContext *>(parent))
-            return (static_cast<antlr4::tree::ParseTree*>(op->c_stopless_expr0()) == node)
-                       ? chipsTypeFor(op->c_stopless_expr()) : chipsTypeFor(op->c_stopless_expr0());
+        if (auto *op = dynamic_cast<ChipsParser::CCompareContext *>(parent))
+            return other(op->c_stopless_expr(0), op->c_stopless_expr(1));
+
+        if (auto *op = dynamic_cast<ChipsParser::CEqualityContext *>(parent))
+            return other(op->c_stopless_expr(0), op->c_stopless_expr(1));
 
         if (dynamic_cast<ChipsParser::CParenthesisContext *>(parent)      ||
-            dynamic_cast<ChipsParser::PassCExpr2Context *>(parent)        ||
-            dynamic_cast<ChipsParser::PassCExpr1Context *>(parent)        ||
-            dynamic_cast<ChipsParser::PassCExpr01Context *>(parent)       ||
-            dynamic_cast<ChipsParser::PassCExpr0Context *>(parent)        ||
+            dynamic_cast<ChipsParser::PassCPrimaryContext *>(parent)      ||
             dynamic_cast<ChipsParser::CStoplessExpressionContext *>(parent))
         {
             node = parent;
@@ -2122,7 +1909,7 @@ std::string CodeGenListener::inferInputTypeLocal(ChipsParser::INPUTContext *inpu
         if (dynamic_cast<ChipsParser::C_if_statementContext *>(parent))
             return "chips_bool";
 
-        if (dynamic_cast<ChipsParser::C_castContext *>(parent))
+        if (dynamic_cast<ChipsParser::CCastAsContext *>(parent))
             return "chips_any";
 
         node = parent;
@@ -2190,7 +1977,7 @@ std::string CodeGenListener::aggregateStructDef(const std::vector<ChipsParser::C
     ScopedFlag guard(substituteInputDefaults_, true);
     for (auto *p : params)
     {
-        oss << "    " << chipsTypeFor(p->df_type()) << ' ' << p->IDENTIFIER()->getText()
+        oss << "    " << chipsTypeFor(p->df_type()) << ' ' << cppName(p->IDENTIFIER()->getText())
             << '{' << translateCExpr(p->c_expr()) << "};\n";
     }
 
@@ -2201,7 +1988,7 @@ std::string CodeGenListener::aggregateStructDef(const std::vector<ChipsParser::C
     for (std::size_t i = 0; i < params.size(); ++i)
     {
         const std::string field = params[i]->IDENTIFIER()->getText();
-        oss << " << \"" << (i ? ", " : "") << field << ": \" << acc." << field;
+        oss << " << \"" << (i ? ", " : "") << field << ": \" << acc." << cppName(field);
     }
     oss << " << \"}\";\n";
     oss << "    return os;\n}\n\n";
@@ -2308,7 +2095,7 @@ void CodeGenListener::storeVar(
 
 std::string CodeGenListener::channelOutputVar(ChipsParser::Collective_op_defContext *ctx, const std::string &chanName)
 {
-    return chanName + (isSpreadOp(ctx) ? "_acc" : "_up");
+    return escaped(chanName) + (isSpreadOp(ctx) ? "_acc" : "_up");
 }
 
 std::string CodeGenListener::translateCOutputs(ChipsParser::Collective_op_defContext *ctx, int indent)
@@ -2324,7 +2111,7 @@ std::string CodeGenListener::translateCOutputs(ChipsParser::Collective_op_defCon
     auto emitStopAll = [&](const std::string &targetVar, const std::string &p)
     {
         for (auto *member : sigParams)
-            oss << p << targetVar << '.' << member->IDENTIFIER()->getText() << ".stopFlag = true;\n";
+            oss << p << targetVar << '.' << cppName(member->IDENTIFIER()->getText()) << ".stopFlag = true;\n";
     };
 
     auto emitAssignment = [&](const std::string &targetVar, const std::vector<ChipsParser::C_exprContext*> &exprs)
@@ -2357,7 +2144,7 @@ std::string CodeGenListener::translateCOutputs(ChipsParser::Collective_op_defCon
         {
             oss << inner << "else\n" << inner << "{\n";
             for (std::size_t i = 0; i < exprs.size(); ++i)
-                oss << inner << "    " << targetVar << '.' << sigParams[i]->IDENTIFIER()->getText() << " = _out_" << i << ";\n";
+                oss << inner << "    " << targetVar << '.' << cppName(sigParams[i]->IDENTIFIER()->getText()) << " = _out_" << i << ";\n";
             oss << inner << "}\n";
         }
         oss << pad << "}\n";
@@ -2407,6 +2194,15 @@ std::string CodeGenListener::translateCOutputs(ChipsParser::Collective_op_defCon
     return oss.str();
 }
 
+std::string CodeGenListener::collectiveVariable(const std::string &name)
+{
+    auto *cctx = std::get<ChipsParser::Collective_op_defContext *>(current_def);
+    for (auto *field : cctx->c_signature()->cdf_defaulted_decl())
+        if (field->IDENTIFIER()->getText() == name)
+            return "_accumulator." + cppName(name);
+    return cppName(name);
+}
+
 std::string CodeGenListener::collectiveFunctionName(ChipsParser::Collective_op_defContext *ctx)
 {
     return ctx->c_signature()->IDENTIFIER(0)->getText();
@@ -2435,7 +2231,7 @@ std::string CodeGenListener::extractParameters(ChipsParser::Collective_op_defCon
         oss << ", [[maybe_unused]] " << structName << " _accumulator";
     else
         for (const auto &chan : sortedChannelNames(ctx))
-            oss << ", [[maybe_unused]] " << structName << "& " << chan << "_up";
+            oss << ", [[maybe_unused]] " << structName << "& " << escaped(chan) << "_up";
 
     const std::string supportTypeName = signature->IDENTIFIER(1)->getText();
 
@@ -2443,7 +2239,7 @@ std::string CodeGenListener::extractParameters(ChipsParser::Collective_op_defCon
     {
         for (const auto &[type, name] : *chans)
         {
-            const std::string paramName = name + "_acc";
+            const std::string paramName = escaped(name) + "_acc";
             storeVar(ctx, paramName, structName);
             oss << ", [[maybe_unused]] " << structName << (isSpreadOp(ctx) ? "& " : " ") << paramName;
         }
@@ -2478,7 +2274,7 @@ std::string CodeGenListener::extractParameters(ChipsParser::Collective_op_defCon
         oss << ", [[maybe_unused]] " << inputType << " input";
     }
 
-    const std::string targetParamName = collectiveFunctionName(ctx) + "_target";
+    const std::string targetParamName = escaped(collectiveFunctionName(ctx)) + "_target";
     std::string targetType = chipsTypeFor(ctx->c_expr(0));
     if (targetType == "chips_any")
     {
@@ -2508,7 +2304,7 @@ std::string CodeGenListener::spreadRootFunction(ChipsParser::Collective_op_defCo
 {
     const auto &params = ctx->c_signature()->cdf_defaulted_decl();
     const std::string structName = aggregateStructName(params);
-    const std::string funcName = collectiveFunctionName(ctx) + "_root";
+    const std::string funcName = escaped(collectiveFunctionName(ctx)) + "_root";
 
     std::vector<ChipsParser::INPUTContext*> inputs;
     collectInputContexts(ctx->c_signature(), inputs);
@@ -2534,7 +2330,7 @@ std::string CodeGenListener::accumulatorInitialization(ChipsParser::Collective_o
     for (auto *p : params)
     {
         oss << pad << "chips_diag::at(" << p->getStart()->getLine() << ", " << p->getStart()->getCharPositionInLine() + 1 << ");\n";
-        oss << pad << "_accumulator." << p->IDENTIFIER()->getText() << " = " << translateCExpr(p->c_expr()) << ";\n";
+        oss << pad << "_accumulator." << cppName(p->IDENTIFIER()->getText()) << " = " << translateCExpr(p->c_expr()) << ";\n";
     }
     return oss.str();
 }
@@ -2552,7 +2348,7 @@ std::vector<std::string> CodeGenListener::sortedChannelNames(ChipsParser::Collec
 std::string CodeGenListener::translateCTarget(ChipsParser::Collective_op_defContext *ctx, int indent)
 {
     std::string pad(indent, ' ');
-    const std::string targetParamName = collectiveFunctionName(ctx) + "_target";
+    const std::string targetParamName = escaped(collectiveFunctionName(ctx)) + "_target";
     return statementGuard(ctx->c_expr(0), indent, "-> @(" + sourceText(ctx->c_expr(0)) + ")") +
            pad + targetParamName + " = " + translateCExpr(ctx->c_expr(0)) + ";\n";
 }
@@ -2573,7 +2369,9 @@ void CodeGenListener::exitCollective_op_def(ChipsParser::Collective_op_defContex
                 fail(inp, "in a spread, 'input' can only be used in the initial values of the accumulator");
     }
 
-    const std::string funcName = collectiveFunctionName(ctx);
+    const std::string funcName = escaped(collectiveFunctionName(ctx));
+    if (cpp_names::isReserved(funcName))
+        fail(ctx->c_signature(), "'" + collectiveFunctionName(ctx) + "' cannot name a collective operation: it is reserved in the generated C++");
     const std::string params = extractParameters(ctx);
 
     header_out_ << "void " << funcName << "(" << params << ");\n\n";

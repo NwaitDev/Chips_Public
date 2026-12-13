@@ -20,27 +20,20 @@ There is no `^` (exclusive or) operator in the language: on `bool` values, write
 
 From the tightest to the loosest binding:
 
-1. literals, variables, function calls, parenthesized expressions, casts;
-2. `!`, which only applies to the item that directly follows it: `!a && b` is `(!a) && b`;
+1. literals, variables, function calls, parenthesized expressions;
+2. unary operators: `!`, unary `-` and casts, which apply to the operand that directly follows them: `!a && b` is `(!a) && b`, `-a * b` is `(-a) * b`, `(float) a + 1.0` is `((float) a) + 1.0`;
 3. `*`, `/`, `%`;
-4. unary `-`;
-5. binary `+` and `-`;
-6. `<`, `>`, `<=`, `>=`, `==`, `!=`, `&&` and `||`, all at the **same** level. (TO CORRECT)
+4. binary `+` and `-`;
+5. `<`, `>`, `<=`, `>=`;
+6. `==`, `!=`;
+7. `&&`;
+8. `||`.
 
-Because comparisons and logical operators share one level, `a < 3 && b > 1` is read as `a < (3 && (b > 1))` and is rejected. Put each comparison between parentheses: `(a < 3) && (b > 1)`.
-
-(TO CORRECT)
-Unary `-` can start an operand of `+` or `-`, but not of `*`, `/` or `%`: `a - -2` is valid, `a * -2` is a syntax error; write `a * (-2)`.
+So `a < 3 && b > 1` is `(a < 3) && (b > 1)`, and `a || b && c` is `a || (b && c)`. Unary operators can follow any operator and can be chained: `a * -2`, `- -a` and `(float) -a` are valid.
 
 ### Associativity
 
-(TO CORRECT)
-The grammar groups operators of the same level from the right: `10 - 3 - 2` is parsed as `10 - (3 - 2)`.
-
-- In functional blocks and collective operations, the generated C++ code is evaluated with the usual left-to-right grouping: `10 - 3 - 2` gives `5`. 
-- In the system section, expressions are evaluated on the parse tree: `10 - 3 - 2` gives `9`. The same holds for `/`. (TO CORRECT)
-
-Use parentheses whenever an expression chains `-` or `/`.
+Binary operators of the same level group from the left: `10 - 3 - 2` is `(10 - 3) - 2`, which gives `5`, and `8 / 4 / 2` gives `1`. This holds in functional blocks, collective operations and the system section.
 
 ## Casts
 
@@ -51,7 +44,7 @@ Use parentheses whenever an expression chains `-` or `/`.
 
 A cast converts an `int` to a `float` or a `float` to an `int` (truncation toward zero). Casting to `bool`, or casting a `bool`, is an error.
 
-A cast applies to the item that directly follows it: `(float) a + 1.0` is `((float) a) + 1.0`. Use parentheses to convert a larger expression: `(float) (a + 1)`.
+A cast applies to the operand that directly follows it: `(float) a + 1.0` is `((float) a) + 1.0`. Use parentheses to convert a larger expression: `(float) (a + 1)`.
 
 ## Variables and indexing
 

@@ -40,19 +40,7 @@ public:
   {
     return type_of(ctx);
   }
-  dataflow_type infer_type(ChipsParser::Expr0Context *ctx)
-  {
-    return type_of(ctx);
-  }
-  dataflow_type infer_type(ChipsParser::Expr01Context *ctx)
-  {
-    return type_of(ctx);
-  }
-  dataflow_type infer_type(ChipsParser::Expr1Context *ctx)
-  {
-    return type_of(ctx);
-  }
-  dataflow_type infer_type(ChipsParser::Expr2Context *ctx)
+  dataflow_type infer_type(ChipsParser::PrimaryContext *ctx)
   {
     return type_of(ctx);
   }
@@ -66,22 +54,7 @@ public:
     return inference.infer(ctx).forced_type;
   }
   std::optional<dataflow_type>
-  infer_type(ChipsParser::C_stopless_expr0Context *ctx)
-  {
-    return inference.infer(ctx).forced_type;
-  }
-  std::optional<dataflow_type>
-  infer_type(ChipsParser::C_stopless_expr01Context *ctx)
-  {
-    return inference.infer(ctx).forced_type;
-  }
-  std::optional<dataflow_type>
-  infer_type(ChipsParser::C_stopless_expr1Context *ctx)
-  {
-    return inference.infer(ctx).forced_type;
-  }
-  std::optional<dataflow_type>
-  infer_type(ChipsParser::C_stopless_expr2Context *ctx)
+  infer_type(ChipsParser::C_primaryContext *ctx)
   {
     return inference.infer(ctx).forced_type;
   }
@@ -234,77 +207,20 @@ public:
     return dataflow_type::BOOL;
   }
 
-  std::any visitLT(ChipsParser::LTContext *ctx)
+  std::any visitPassPrimary(ChipsParser::PassPrimaryContext *ctx)
   {
-    numeric_operands(ctx, ctx->expr0(), ctx->expr());
+    return visit(ctx->primary());
+  }
+
+  std::any visitNOT(ChipsParser::NOTContext *ctx)
+  {
+    expect(ctx->expr(), dataflow_type::BOOL, "'!' operand");
     return dataflow_type::BOOL;
-  }
-
-  std::any visitGT(ChipsParser::GTContext *ctx)
-  {
-    numeric_operands(ctx, ctx->expr0(), ctx->expr());
-    return dataflow_type::BOOL;
-  }
-
-  std::any visitLEQ(ChipsParser::LEQContext *ctx)
-  {
-    numeric_operands(ctx, ctx->expr0(), ctx->expr());
-    return dataflow_type::BOOL;
-  }
-
-  std::any visitGEQ(ChipsParser::GEQContext *ctx)
-  {
-    numeric_operands(ctx, ctx->expr0(), ctx->expr());
-    return dataflow_type::BOOL;
-  }
-
-  std::any visitNEQ(ChipsParser::NEQContext *ctx)
-  {
-    same_type(ctx, ctx->expr0(), ctx->expr());
-    return dataflow_type::BOOL;
-  }
-
-  std::any visitEQ(ChipsParser::EQContext *ctx)
-  {
-    same_type(ctx, ctx->expr0(), ctx->expr());
-    return dataflow_type::BOOL;
-  }
-
-  std::any visitAND(ChipsParser::ANDContext *ctx)
-  {
-    bool_operands(ctx, ctx->expr0(), ctx->expr());
-    return dataflow_type::BOOL;
-  }
-
-  std::any visitOR(ChipsParser::ORContext *ctx)
-  {
-    bool_operands(ctx, ctx->expr0(), ctx->expr());
-    return dataflow_type::BOOL;
-  }
-
-  std::any visitPassExpr0(ChipsParser::PassExpr0Context *ctx)
-  {
-    return visit(ctx->expr0());
-  }
-
-  std::any visitPLUS(ChipsParser::PLUSContext *ctx)
-  {
-    return numeric_operands(ctx, ctx->expr01(), ctx->expr0());
-  }
-
-  std::any visitSUB(ChipsParser::SUBContext *ctx)
-  {
-    return numeric_operands(ctx, ctx->expr01(), ctx->expr0());
-  }
-
-  std::any visitPassExpr01(ChipsParser::PassExpr01Context *ctx)
-  {
-    return visit(ctx->expr01());
   }
 
   std::any visitNegate(ChipsParser::NegateContext *ctx)
   {
-    dataflow_type type = type_of(ctx->expr1());
+    dataflow_type type = type_of(ctx->expr());
     if (!is_numeric(type))
     {
       type_fail(venv, ctx, "numeric operand expected, got " + type_name(type));
@@ -312,39 +228,58 @@ public:
     return type;
   }
 
-  std::any visitPassExpr1(ChipsParser::PassExpr1Context *ctx)
+  std::any visitCastAs(ChipsParser::CastAsContext *ctx)
   {
-    return visit(ctx->expr1());
-  }
-
-  std::any visitMULT(ChipsParser::MULTContext *ctx)
-  {
-    return numeric_operands(ctx, ctx->expr2(), ctx->expr1());
-  }
-
-  std::any visitDIV(ChipsParser::DIVContext *ctx)
-  {
-    return numeric_operands(ctx, ctx->expr2(), ctx->expr1());
-  }
-
-  std::any visitMOD(ChipsParser::MODContext *ctx)
-  {
-    if (same_type(ctx, ctx->expr2(), ctx->expr1()) != dataflow_type::INT)
+    dataflow_type target = cast_target(ctx->df_type(), ctx);
+    dataflow_type operand = type_of(ctx->expr());
+    if (!is_numeric(operand))
     {
-      type_fail(venv, ctx, "modulo needs int operands");
+      type_fail(venv, ctx,
+                "cast needs a numeric operand, got " + type_name(operand));
     }
-    return dataflow_type::INT;
+    return target;
   }
 
-  std::any visitNOT(ChipsParser::NOTContext *ctx)
+  std::any visitMulDivMod(ChipsParser::MulDivModContext *ctx)
   {
-    expect(ctx->expr2(), dataflow_type::BOOL, "'!' operand");
+    if (ctx->op->getType() == ChipsParser::MOD)
+    {
+      if (same_type(ctx, ctx->expr(0), ctx->expr(1)) != dataflow_type::INT)
+      {
+        type_fail(venv, ctx, "modulo needs int operands");
+      }
+      return dataflow_type::INT;
+    }
+    return numeric_operands(ctx, ctx->expr(0), ctx->expr(1));
+  }
+
+  std::any visitAddSub(ChipsParser::AddSubContext *ctx)
+  {
+    return numeric_operands(ctx, ctx->expr(0), ctx->expr(1));
+  }
+
+  std::any visitCompare(ChipsParser::CompareContext *ctx)
+  {
+    numeric_operands(ctx, ctx->expr(0), ctx->expr(1));
     return dataflow_type::BOOL;
   }
 
-  std::any visitPassExpr2(ChipsParser::PassExpr2Context *ctx)
+  std::any visitEquality(ChipsParser::EqualityContext *ctx)
   {
-    return visit(ctx->expr2());
+    same_type(ctx, ctx->expr(0), ctx->expr(1));
+    return dataflow_type::BOOL;
+  }
+
+  std::any visitAND(ChipsParser::ANDContext *ctx)
+  {
+    bool_operands(ctx, ctx->expr(0), ctx->expr(1));
+    return dataflow_type::BOOL;
+  }
+
+  std::any visitOR(ChipsParser::ORContext *ctx)
+  {
+    bool_operands(ctx, ctx->expr(0), ctx->expr(1));
+    return dataflow_type::BOOL;
   }
 
   std::any visitIntLiteral(ChipsParser::IntLiteralContext *)
@@ -446,23 +381,6 @@ public:
       return dataflow_type::FLOAT;
     }
     type_fail(venv, ctx, "unknown function '" + name + "'");
-  }
-
-  std::any visitCastAs(ChipsParser::CastAsContext *ctx)
-  {
-    return visit(ctx->cast());
-  }
-
-  std::any visitCast(ChipsParser::CastContext *ctx)
-  {
-    dataflow_type target = cast_target(ctx->df_type(), ctx);
-    dataflow_type operand = type_of(ctx->expr());
-    if (!is_numeric(operand))
-    {
-      type_fail(venv, ctx,
-                "cast needs a numeric operand, got " + type_name(operand));
-    }
-    return target;
   }
 
   std::any visitLoop_in(ChipsParser::Loop_inContext *ctx)
