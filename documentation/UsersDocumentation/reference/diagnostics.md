@@ -67,6 +67,7 @@ Errors of the transformation to BIP, reported once the loops of the system secti
 | `<b>.<p> (input of <D>) is fed n times` | A parameter fed or plugged several times. |
 | `<b>.<o> (output of <D>) is plugged into n inputs` | An output plugged into several parameters. |
 | `<b>.<p> is fed twice by <c>.<o>` | The same output plugged twice into the same parameter. |
+| `<b>.<p> (input of <D>) has shape <s>, but <c>.<o> (output of <E>) has shape <t>` | An output plugged into a parameter of another shape. |
 
 Every error found by the transformation to BIP stops the compilation, for example `a dimension of <x> cannot be computed statically`, `no node linked to <block> holds a contextual variable named <x>`, `Cannot plug (feeding) ... already connected` or `Duplicate channel / contextual with name "<x>" ignored`.
 

@@ -1733,6 +1733,80 @@ helper def : addDataflow(memory : OclAny, flows : Map(OclAny, OclAny), key : Ocl
 		flows->including(key, connector)
 	endif;
 
+helper context chips!function_definition def : knowsDimsOf(name : String) : Boolean =
+	self.parameters
+		->union(if self.oclIsTypeOf(chips!physical_definition) then self.sensor else Sequence{} endif)
+		->exists(p | p.name = name)
+	or not self.contextualDims(name).oclIsUndefined()
+	or self.initDimensions->containsKey(name);
+
+helper context OclAny def : staticShape(fdef : chips!function_definition) : OclAny =
+	if self.oclIsTypeOf(chips!"chips::rvalues::primitive::direct_int")
+		or self.oclIsTypeOf(chips!"chips::rvalues::primitive::direct_float")
+		or self.oclIsTypeOf(chips!"chips::rvalues::primitive::direct_bool") then
+		Sequence{}
+	else if self.oclIsTypeOf(chips!"chips::xvalues::primitive::int_variable_expression")
+		or self.oclIsTypeOf(chips!"chips::xvalues::primitive::float_variable_expression")
+		or self.oclIsTypeOf(chips!"chips::xvalues::primitive::bool_variable_expression") then
+		if fdef.knowsDimsOf(self.variable.name) then
+			let dims : Sequence(Integer) = fdef.dimsOf(self.variable.name) in
+			if self.index->size() >= dims->size() then
+				Sequence{}
+			else
+				dims->subSequence(self.index->size() + 1, dims->size())
+			endif
+		else
+			OclUndefined
+		endif
+	else if self.oclIsTypeOf(chips!"chips::rvalues::primitive::function") then
+		if Set{'ones', 'zeros', 'range'}->includes(self.name)
+			and self.parameters->forAll(a | a.isStaticInt(Sequence{})) then
+			self.parameters->collect(a | a.evaluate(Tuple{variables = Sequence{}}).value->first())
+		else
+			OclUndefined
+		endif
+	else
+		OclUndefined
+	endif endif endif;
+
+helper context Sequence(Integer) def : shapeText() : String =
+	if self->isEmpty() then
+		'scalar'
+	else
+		self->iterate(d ; acc : String = '' | acc + '[' + d.toString() + ']')
+	endif;
+
+helper def : shapeErrors(memory : OclAny) : Sequence(String) =
+	memory.dataflows->getKeys()->asSequence()
+	->select(f |
+		if memory.fblocks->get(f.fcomp).oclIsUndefined() or memory.fblocks->get(f.tcomp).oclIsUndefined() then
+			false
+		else
+			not memory.fblocks->get(f.fcomp).ftype.oclIsUndefined() and not memory.fblocks->get(f.tcomp).ftype.oclIsUndefined()
+		endif)
+	->collect(f |
+		let src : OclAny = memory.fblocks->get(f.fcomp).ftype in
+		let trg : OclAny = memory.fblocks->get(f.tcomp).ftype in
+		let out : OclAny =
+			src.outputs
+				->union(if src.oclIsTypeOf(chips!physical_definition) then src.actuator else Sequence{} endif)
+				->any(o | o.name = f.fparam) in
+		let got : OclAny = if out.oclIsUndefined() then OclUndefined else out.expression.staticShape(src) endif in
+		let expected : Sequence(Integer) = trg.dimsOf(f.tparam) in
+		if got.oclIsUndefined() then
+			Sequence{}
+		else if got = expected then
+			Sequence{}
+		else
+			Sequence{
+				thisModule.instanceLabel(f.tcomp.unprotected(), f.tindex, memory.fblocks->get(f.tcomp).dimensions)
+				+ '.' + f.tparam.unprotected() + ' (input of ' + trg.name.unprotected() + ') has shape ' + expected.shapeText()
+				+ ', but ' + thisModule.instanceLabel(f.fcomp.unprotected(), f.findex, memory.fblocks->get(f.fcomp).dimensions)
+				+ '.' + f.fparam.unprotected() + ' (output of ' + src.name.unprotected() + ') has shape ' + got.shapeText()
+			}
+		endif endif
+	)->flatten();
+
 helper def : ioKey(component : String, index : Integer, parameter : String) : String =
 	component + '#' + index.toString() + '#' + parameter;
 
@@ -6746,7 +6820,7 @@ rule Program2BipPackage {
 			stt.evaluate(pc_and_mem.pc, pc_and_mem.mem)
 		);--.debug('\n----------------------memory state------------------------\n')
 		
-		io_check : Boolean = thisModule.stopOnErrors(thisModule.ioErrors(memory.mem, all_chips_collective_defs));
+		io_check : Boolean = thisModule.stopOnErrors(thisModule.ioErrors(memory.mem, all_chips_collective_defs)->union(thisModule.shapeErrors(memory.mem)));
 
 		all_contextuals -- We need to do this to force the evaluation of lazy stuffs that are used all arround ATL
 		 : OclAny = memory.mem.nodes->getValues()->collect(t | t.instances->collect(seqelem | seqelem->getValues()->collect(tseqelemt | tseqelemt.instances)))->flatten()->asSequence()->toArray();

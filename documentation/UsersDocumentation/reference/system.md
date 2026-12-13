@@ -54,7 +54,7 @@ instance.in_param(other.output);
 instance.in_param((collectiveOp) other.output);
 ```
 
-- The output and the parameter must have the same type. Shapes are not checked at compile time: a shape difference stops the simulation when the value is received. (TO FIX SOMEDAY)
+- The output and the parameter must have the same type and the same shape. The shape is checked by the transformation to BIP when the shape of the output is known statically: when the output is a literal, a parameter, a contextual or a variable declared in `init` (possibly indexed), or a call to `ones`, `zeros` or `range` with constant arguments. Otherwise, a shape difference stops the simulation when the value is received.
 - A `sensor` parameter must be fed by an `actuator` output, and an `actuator` output can only feed `sensor` parameters.
 - An output can only be plugged into one input parameter: dataflows are one-to-one. To send a value to several blocks, use a collective operation (second form, see [Collective operations](collectives.md)).
 - Every parameter must be plugged or fed exactly once, and every output must be plugged exactly once.
