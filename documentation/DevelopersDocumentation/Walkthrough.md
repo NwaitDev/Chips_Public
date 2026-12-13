@@ -9,6 +9,6 @@ A new statement touches up to six places, in the following order. Skip a step on
 3. **AST** — add the node class in `ast_node_definitions.*`, its alias in `meta_type_conversions.hpp` if it is typed, and `visit<Label>` in `chips_ast_builder` (call `checker.visit(ctx)` first, build with `make_node`).
 4. **Metamodel + XMI** — add the EClass to `chips1.1.ecore` if the concept is new, and its serialisation to `ChipsToXmiWriter`.
 5. **ATL** — add or extend the rule in `chips2bip.atl` that maps it to BIP.
-6. **C++ generation** — add a `translate<Label>` branch in `CodeGenListener::translateStatementBody`; until then the statement is copied verbatim and reported as `unhandled:`.
+6. **C++ generation** — add a `translate<Label>` branch in `CodeGenListener::translateStatementBody`; until then the generation stops with `unsupported statement in definition '<D>'`.
 
 Check it end to end with `chipsc test.chips --chips-xmi`, then `--bip`, then a full run. Little reminder, you can use the ```probe``` statement inside function definitions of a Chips model to print the value of expressions in CSV files (one per probe statement and instance).

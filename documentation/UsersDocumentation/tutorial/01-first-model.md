@@ -89,6 +89,7 @@ chipsc <modelname>.chips
 ```
 The compiler then produces a folder defaultly named ```CHIPS_GENERATED``` containing every artifact needed to produce an executable and runs that executable (```CHIPS_GENERATED/output/build/system```).
 To stop the compilation of the model at a precise stage, define a precise number of simulation ticks, or get metrics about the models produced, see the output of ```chipsc -h```.
+If your file defines functional blocks or collective operations that the system section never uses, add the ```--prune``` option: they are then removed from the BIP model before it is compiled, which shortens the compilation.
 
 ## Reading the results
 

@@ -22,11 +22,13 @@ name among NodeType
 
 - **Accumulator**: the variables between parentheses. Each one has a type, optional dimensions and a mandatory initial value.
 - `NodeType` is an object or a physical. The operation can only use its channels and read its contextuals.
-- **Body**: declarations, assignments, `if` and `for` statements, operating on the accumulator and on local variables. `probe`, `fromfile` and contextual assignments are not allowed.
+- **Body**: declarations, assignments, `if` and `for` statements, operating on the accumulator and on local variables. `probe`, `fromfile` and contextual assignments are not allowed. The body cannot write to the outputs: they are only given by the `->` clauses.
 - `-> @(expr)`: the target output, mandatory. It is the value given to the block linked to the current node, if there is one. Its type is the result type of the operation.
 - `-> channel(...)`: the value sent through the channel named `channel` of the node. The channel must be declared by `NodeType`.
-- `-> default(...)`: the value sent through every channel that has no output of its own. It is an error to write it when every channel already has an output (`default output is unreachable`).
-- At least one channeled or default output is required. Each channeled or default output gives one expression per accumulator variable, in order, or a single `stop`.
+- `-> default(...)`: the value sent through every channel that has no output of its own. It is an error to write it when every channel already has an output (`default output is unreachable`). Its expressions are evaluated once for each channel they are sent through, so a call to `random()` gives each channel a different value.
+- At least one channeled or default output is required. Each channeled or default output gives one expression per accumulator variable, in order, or a single `stop`. Each expression gives the whole value of its accumulator variable: to send an array with one element changed, build it in the body first.
+
+The body runs first. The channeled, default and `@` outputs are then computed from the final values of the accumulator and local variables.
 
 ## Applying an operation
 
@@ -61,6 +63,8 @@ The type of the result is the type of the `@` expression; it must match the para
 - `x = stop;` stops the accumulator variable `x`;
 - `-> channel(stop)`, `-> default(stop)` or `-> @(stop)` stops the whole output.
 
+If any expression of a channeled or default output is stopped, whether it is `stop` itself or a value that became stopped, every accumulator variable sent through that channel is stopped.
+
 A stopped value propagates: an operation with a stopped operand gives a stopped result, so a node that receives a stopped accumulator also sends stopped values (unless it assigns new values). A stopped condition counts as `false`. A stopped value is never fresh, and `isFresh` is the only function whose result is never stopped.
 
 A block input that receives a stopped value keeps its previous value and is no longer fresh (see [Execution model](execution-model.md)).
@@ -70,5 +74,5 @@ A block input that receives a stopped value keeps its previous value and is no l
 - Contextuals are read-only in collective operations: `ctx.x = ...` is a compile-time error.
 - `probe` and `fromfile` cannot be used.
 - `channel.acc` is meant for `collect` operations only (TO CHECK / REMOVE : in a `spread`, it reads the value being prepared for that channel).
-- `stop` can only appear as a whole expression: `x + stop` is a syntax error, and `isFresh(stop)` fails in the C++ generator.
-- The `@` output has one expression.
+- `stop` can only appear as a whole expression: `x + stop` is a syntax error. It can still be given as a function argument: `isFresh(stop)` is `false`.
+- The `@` output has one expression. The grammar accepts several, to allow aggregated types in a future version, but only the first one is used.

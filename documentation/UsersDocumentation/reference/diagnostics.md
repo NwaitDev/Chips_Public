@@ -9,6 +9,7 @@
 | Parser (other checks) | `error at line L, column C: <message>` |
 | C++ generator | `<file>:L:C: error: <message>` |
 | Transformation to BIP | `ATL transformation Error: <message>` in `BipXmiGeneratorDebug.log`; these do not stop the compilation |
+| Pruning of the BIP model (`--prune`) | `error, <message>...` in `BipPruneDebug.log` |
 | Simulation | `<message>` followed by `at <file>:L:C: <statement>` |
 
 The logs of every stage are written in the output folder (`CHIPS_GENERATED` by default).
@@ -52,10 +53,13 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `output for '<x>' provides n expression(s), expected m (or a single stop) ...` | Output with the wrong number of expressions. | One per accumulator variable. |
 | `conflicting types inferred for 'input' ...` | `input` used with different types in one operation. | — |
 | `this statement is not allowed in the system section` | `ctx.x = ...`, `probe` or `fromfile` in the system section. | — |
+| `unsupported statement in definition '<D>'` / `unsupported statement in collective definition '<D>'` | A statement the C++ generator does not translate yet. | Report it to the Chips developers. |
 
 Messages from the transformation to BIP that do not stop compilation but usually mean the model is wrong: `a dimension of <x> cannot be computed statically, 1 is used instead`, `no node linked to <block> holds a contextual variable named <x>`, `Cannot plug (feeding) ... already connected`, `Duplicate channel / contextual with name "<x>" ignored`.
 
 ## Runtime errors
+
+A runtime error points at the statement that raised it. In a collective operation, an error raised by an output points at the faulty expression, not at the whole `->` clause.
 
 | Message | Cause | Fix |
 | --- | --- | --- |
