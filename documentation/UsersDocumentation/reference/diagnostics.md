@@ -9,6 +9,7 @@
 | Parser (other checks) | `error at line L, column C: <message>` |
 | C++ generator | `<file>:L:C: error: <message>` |
 | Transformation to BIP | `ATL transformation Error: <message>` in `BipXmiGeneratorDebug.log`; these do not stop the compilation |
+| Pruning of the BIP model (`--prune`) | `error, <message>...` in `BipPruneDebug.log` |
 | Simulation | `<message>` followed by `at <file>:L:C: <statement>` |
 
 The logs of every stage are written in the output folder (`CHIPS_GENERATED` by default).

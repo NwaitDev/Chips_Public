@@ -21,6 +21,8 @@ Definition [d1]...[dn] name;
 
 `Definition` is the name of a logical block, a physical block or an object, defined earlier in the file. The second form declares an array of instances, indexed like any array: `cells[2]`, `grid[i][j]`. Dimensions can use system variables.
 
+Every definition of the file is compiled, even when the system section never instantiates it. Compile with `chipsc --prune` to remove the unused definitions (and the collective operations that are never applied) from the BIP model before it is compiled.
+
 ## Variables, loops and conditions
 
 ```
