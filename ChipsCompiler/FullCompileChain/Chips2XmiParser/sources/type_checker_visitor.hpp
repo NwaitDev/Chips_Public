@@ -305,6 +305,10 @@ public:
   std::any visitNegate(ChipsParser::NegateContext *ctx)
   {
     dataflow_type type = type_of(ctx->expr1());
+    if (!is_numeric(type))
+    {
+      type_fail(venv, ctx, "numeric operand expected, got " + type_name(type));
+    }
     return type;
   }
 

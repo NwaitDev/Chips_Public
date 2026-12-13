@@ -710,13 +710,13 @@ private:
     // Comparison operators – return chips<bool>, defined for int and double
     template <typename U>
     friend std::enable_if_t<
-        (std::is_same_v<U, int> || std::is_same_v<U, double>),
+        (std::is_same_v<U, int> || std::is_same_v<U, double> || std::is_same_v<U, bool>),
         chips<bool>>
     operator==(const chips<U> &lhs, const chips<U> &rhs);
 
     template <typename U>
     friend std::enable_if_t<
-        (std::is_same_v<U, int> || std::is_same_v<U, double>),
+        (std::is_same_v<U, int> || std::is_same_v<U, double> || std::is_same_v<U, bool>),
         chips<bool>>
     operator!=(const chips<U> &lhs, const chips<U> &rhs);
 
@@ -940,7 +940,7 @@ operator^(const chips<U> &lhs, const chips<U> &rhs) // exclusive‑or
 
 /*-----------------------  comparisons (int / double)  -----------------------*/
 template <typename U>
-std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double>), chips<bool>>
+std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double> || std::is_same_v<U, bool>), chips<bool>>
 operator==(const chips<U> &lhs, const chips<U> &rhs)
 {
     const chips<U> l = chips_conform(lhs, rhs);
@@ -961,7 +961,7 @@ operator==(const chips<U> &lhs, const chips<U> &rhs)
 }
 
 template <typename U>
-std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double>), chips<bool>>
+std::enable_if_t<(std::is_same_v<U, int> || std::is_same_v<U, double> || std::is_same_v<U, bool>), chips<bool>>
 operator!=(const chips<U> &lhs, const chips<U> &rhs)
 {
     const chips<U> l = chips_conform(lhs, rhs);
@@ -1132,10 +1132,11 @@ namespace chips_any_detail
         {
             using L = std::decay_t<decltype(a)>;
             using R = std::decay_t<decltype(b)>;
-            if constexpr (std::is_same_v<L, R>)
+            if constexpr (std::is_same_v<L, R> &&
+                          !std::is_same_v<std::invoke_result_t<BinOp &, const L &, const R &>, chips_any>)
                 return op(a, b);
             else
-                throw std::invalid_argument(std::string("chips_any ") + opName + " : mismatched underlying types");
+                throw std::invalid_argument(std::string("chips_any ") + opName + " : unsupported underlying types");
         }, lhs.value(), rhs.value());
     }
 
@@ -1145,7 +1146,7 @@ namespace chips_any_detail
         return std::visit([&](const auto &a) -> chips_any
         {
             using A = std::decay_t<decltype(a)>;
-            if constexpr (std::is_invocable_v<UnOp, const A &>)
+            if constexpr (!std::is_same_v<std::invoke_result_t<UnOp &, const A &>, chips_any>)
                 return op(a);
             else
                 throw std::invalid_argument(std::string("chips_any ") + opName + " : unsupported underlying type");

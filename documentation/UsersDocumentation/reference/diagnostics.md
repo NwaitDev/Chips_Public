@@ -22,6 +22,7 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `operands must have the same type, got int and bool` | A comparison combined with `&&` or `\|\|` without parentheses (`a < 3 && b > 1`), or operands of different types. | Parenthesize each comparison; cast `int`/`float` operands. |
 | `operands must have the same type, got float and int` | Mixing `int` and `float` (`x + 1` with `x` a `float`). | Write `1.0`, or cast: `(float) n`. |
 | `numeric operands expected, got bool` | Arithmetic or ordering on `bool` values. | Use `&&`, `\|\|`, `!`. |
+| `numeric operand expected, got bool` | Unary `-` on a `bool` value. | Use `!`. |
 | `modulo needs int operands` | `%` on `float` values. | Cast to `int`. |
 | `cannot cast to bool` / `cast needs a numeric operand` | Cast to or from `bool`. | Use a comparison: `x != 0`. |
 | `undeclared variable '<x>'` | Unknown name, a contextual used without `ctx.`, or a name suffixed with `_in`, `_inner` or `_ctx`. | Declare it, or write `ctx.x`. |
@@ -74,5 +75,5 @@ A runtime error points at the statement that raised it. In a collective operatio
 | `chips_fromfile: ...: no more lines to read` | `ONCE` read past the last line. | Use `LOOP`, or add lines. |
 | `chips_fromfile: ...` (other) | See [Statements](statements.md#fromfile). | — |
 | `chips_probe: cannot open '<path>'` | Probe folder not writable. | — |
-| Segmentation fault | `==`, `!=` or unary `-` on `bool` values. | Avoid them (see [Expressions](expressions.md)). |
+| `chips_any <operator> : unsupported underlying type(s)` | An operator applied at runtime to values whose type the generator could not infer (`chips_any`), and which the operator does not support for that type. | Report it: the type checker should have rejected the expression. |
 | The simulation stops early, nothing is probed | Deadlock: a block waits for an input that never comes (unfed parameter, loop of blocks without default values). | Feed every parameter; give default values to the parameters of one block in each loop. |

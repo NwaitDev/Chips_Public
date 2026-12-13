@@ -7,16 +7,14 @@
 | `+ - * /` | two `int` or two `float` of the same shape | same type, element-wise |
 | `%` | two `int` of the same shape | `int`, element-wise |
 | `< > <= >=` | two `int` or two `float` of the same shape | `bool`, element-wise |
-| `== !=` | two `int` or two `float` of the same shape | `bool`, element-wise |
+| `== !=` | two `int`, two `float` or two `bool` of the same shape | `bool`, element-wise |
 | `&& \|\|` | two `bool` of the same shape | `bool`, element-wise |
 | `!` | one `bool` | `bool`, element-wise |
 | unary `-` | one `int` or one `float` | same type, element-wise |
 
 Both operands of a binary operator must have the same type: `1 + 2.0` is a type error. Division and modulo by zero stop the simulation.
 
-`==` and `!=` on `bool` values, and unary `-` on a `bool` value, pass the type checker, but crash the simulation (unbounded recursion in the runtime). Do not use them: write `a && b || !a && !b` with parentheses, or compare `int` values.
-
-There is no `^` (exclusive or) operator in the language.
+There is no `^` (exclusive or) operator in the language: on `bool` values, write `a != b`.
 
 ### Precedence
 
