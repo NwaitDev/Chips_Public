@@ -121,6 +121,7 @@ private:
     bool isSpreadOp(ChipsParser::Collective_op_defContext *ctx) const;
 
     std::string collectiveFunctionName(ChipsParser::Collective_op_defContext *ctx);
+    std::string collectiveVariable(const std::string &name);
     std::string translateCTarget(ChipsParser::Collective_op_defContext *ctx, int indent);
 
     std::string chipsTypeFor(ChipsParser::Df_typeContext *typeCtx);

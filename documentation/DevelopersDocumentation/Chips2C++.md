@@ -19,8 +19,9 @@ Chips2Cpp writes `bip_importable.hpp/.cpp`: the C++ bodies of the components' fu
 
 TODO: the contract between the generated C++ and the BIP atoms produced by the ATL rules:
 
-- Function names: `init_<name>`, `then_<name>`, `defaults_<name>`, `<collective>`, `<collective>_root`.
-- Parameter suffixes: `_in` (parameters), `_inner` (inner state), `_ctx` (contextuals), `_out` (outputs), `_acc` / `_up` (collective accumulators).
+- Name escaping (`CppNames.h`): every `_` of a Chips name is doubled, so the names of the user only contain even runs of underscores, while the generator only adds single underscores. Names emitted without suffix (local and loop variables, accumulator fields) also get a trailing `_` when the escaped name is a C++ keyword or a runtime name (`cppName`). The ATL transformation escapes the function names it calls the same way (`protect()`).
+- Function names: `init_<name>`, `then_<name>`, `defaults_<name>`, `<collective>`, `<collective>_root`, where `<name>` and `<collective>` are escaped.
+- Parameter suffixes: `_in` (parameters), `_inner` (inner state), `_ctx` (contextuals), `_out` (outputs), `_acc` / `_up` (collective accumulators), added to the escaped name; contextuals read by a collective operation are named `ctx_<name>`.
 - Parameter order: parameters are sorted by name (`joinSortedByName`); the ATL rules must use the same order.
 - Extra parameters `chips_instance` and `chips_ticks`, added when a function contains `probe` or `fromfile`.
 - Accumulator structs (`Aggr<Fields>_t`) for collective operations.

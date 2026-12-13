@@ -36,8 +36,8 @@ helper def : connectorCreationOrder : Sequence(bip!ConnectorDeclaration) = Seque
 
 
 
--- helper context String def : protect() : String = 
--- 	self.replaceAll('_','__');
+helper context String def : protect() : String = 
+	self.replaceAll('_','__');
 
 helper def : inputCategory : String = 'input';
 helper def : outputCategory : String = 'output';
@@ -1883,7 +1883,7 @@ unique lazy rule MakeSpreadRootConnectorType{
 					thisModule.MakePortDataParameterDeclaration(acc_type, 0, acc_port_types)
 				),
 				thisModule.MakeCppFunctionCall(
-					fname.unprotected() + '_root',
+					fname.unprotected().protect() + '_root',
 					Sequence{thisModule.MakeAssignmentDataOperand(input_dd)},
 					Sequence{Tuple{t = input_type, n = 'input'}},
 					acc_type
@@ -2850,7 +2850,7 @@ unique lazy rule MakeCoreAtomType {
 			ports_map,
 			starts,
 			thisModule.MakeCppFunctionCall(
-				'then_'+chipsfunction.name.unprotected(),
+				'then_'+chipsfunction.name.unprotected().protect(),
 				aidd_input_data
 					->union(aidd_ctx_data)
 					->union(aidd_inner_data)
@@ -2903,7 +2903,7 @@ unique lazy rule MakeCoreAtomType {
 					if chipsfunction.hasParameterDefaults then
 						Sequence{
 							thisModule.MakeCppFunctionCall(
-								'defaults_'+chipsfunction.name.unprotected(),
+								'defaults_'+chipsfunction.name.unprotected().protect(),
 								aidd_input_data->collect(datum |
 									thisModule.MakeDirectDataDeclarationReferenceExpression(datum.second)
 								),
@@ -2921,7 +2921,7 @@ unique lazy rule MakeCoreAtomType {
 					endif
 				)->append(
 					thisModule.MakeCppFunctionCall(
-						'init_'+chipsfunction.name.unprotected(),
+						'init_'+chipsfunction.name.unprotected().protect(),
 						aidd_input_data
 							->union(aidd_ctx_data)
 							->union(aidd_inner_data)
@@ -4006,7 +4006,7 @@ unique lazy rule MakeSpreadConnectorType{
 		onPorts <- ordered_downports->append(target_cppd)->union(ordered_ctx_ports),
 		down <- Sequence{
 			thisModule.MakeCppFunctionCall(
-				fname.unprotected(),
+				fname.unprotected().protect(),
 				Sequence{
 					thisModule.MakeDirectDataDeclarationReferenceExpression(indicator_decl.dd),
 					thisModule.MakeDirectDataDeclarationReferenceExpression(accumulator_decl.dd)
@@ -4456,7 +4456,7 @@ unique lazy rule MakeCollectConnectorType{
 			)
 		)->append(
 			thisModule.MakeCppFunctionCall(
-				fname.unprotected(),
+				fname.unprotected().protect(),
 				Sequence{
 					thisModule.MakeDirectDataDeclarationReferenceExpression(indicator_decl.dd)
 				}->union(

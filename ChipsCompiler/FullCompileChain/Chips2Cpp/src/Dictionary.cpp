@@ -1,4 +1,5 @@
 #include "Dictionary.hpp"
+#include "CppNames.h"
 
 void Dictionary::addLogical(
     ChipsParser::L_function_defContext *key,
@@ -52,7 +53,7 @@ namespace
             result += "[[maybe_unused]] ";
             result += type;
             result += "& ";
-            result += name;
+            result += cpp_names::escaped(name);
             result += nameSuffix;
 
             first = false;
