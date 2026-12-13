@@ -665,6 +665,10 @@ static bool is_node_definition(ChipsParser::PreambleContext *def) {
 
 std::any chips_ast_builder::visitProgram(ChipsParser::ProgramContext *ctx) {
   VERBOSE_VISIT_ENTER
+  if (ctx->system() == nullptr)
+  {
+    semantic_fail(ctx, "missing system section");
+  }
   std::vector<ChipsParser::PreambleContext *> preambles = ctx->preamble();
   std::vector<std::optional<definition_variant>> slots(preambles.size());
   for (std::size_t i = 0; i < preambles.size(); ++i)

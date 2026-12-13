@@ -38,6 +38,7 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `fromfile can only be used in the init and then sections of a function` | Same for `fromfile`. | — |
 | `output '<o>' has several expressions, Chips 1.1 allows one` | `-> out(a, b)` in a block. | One expression per output. |
 | `duplicate output / parameter / sensor / actuator '<n>'` | Two outputs or parameters with the same name. | Rename. |
+| `missing system section` | The file has no `system` section (an empty file, or a library compiled on its own). | Add a `system` section, or include the file from one that has it. |
 | `'<name>' is already defined` | Two definitions (logical, physical, object or collective operation) with the same name. | Rename one of them. |
 | `definition '<D>' is not defined` | Instance of an unknown or later-defined block. | Define it before the system section. |
 | `block '<b>' is not declared` | Unknown instance in the system section. | Declare the instance first. |
