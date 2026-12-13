@@ -53,6 +53,7 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `default output is unreachable: every channel of node '<N>' already has an output` | `-> default` with every channel already covered. | Remove it. |
 | `output for '<x>' provides n expression(s), expected m (or a single stop) ...` | Output with the wrong number of expressions. | One per accumulator variable. |
 | `conflicting types inferred for 'input' ...` | `input` used with different types in one operation. | — |
+| `in a spread, 'input' can only be used in the initial values of the accumulator` | `input` in the body or the outputs of a `spread`. | Copy it into an accumulator variable: `spread (int d = input) ...`, then use `d`. |
 | `this statement is not allowed in the system section` | `ctx.x = ...`, `probe` or `fromfile` in the system section. | — |
 | `unsupported statement in definition '<D>'` / `unsupported statement in collective definition '<D>'` | A statement the C++ generator does not translate yet. | Report it to the Chips developers. |
 

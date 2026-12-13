@@ -877,6 +877,7 @@ std::any chips_ast_builder::visitCollective_op_def(ChipsParser::Collective_op_de
     accumulators.push_back(std::any_cast<collective_parameter_variant>(decl->accept(this)));
   }
   accumulator_definition accumulator(line_of(signature), col_of(signature), accumulators);
+  venv.m_input_forbidden = type == collective_function_type::SPREAD;
 
   collectiveops_section operations(line, column);
   for (ChipsParser::C_statementContext *stmt : ctx->c_statement())
@@ -918,6 +919,7 @@ std::any chips_ast_builder::visitCollective_op_def(ChipsParser::Collective_op_de
   auto *function = make_node<collective_function_definition>(
       line, column, name, type, accumulator, support, operations, target, default_out, channeled);
   venv.declare_collective(name, function);
+  venv.m_input_forbidden = false;
   venv.m_support_name.clear();
   return definition_variant(function);
 }
@@ -1719,6 +1721,10 @@ std::any chips_ast_builder::visitStop(ChipsParser::StopContext *ctx) {
 
 std::any chips_ast_builder::visitINPUT(ChipsParser::INPUTContext *ctx) {
   VERBOSE_VISIT_ENTER
+  if (venv.m_input_forbidden)
+  {
+    semantic_fail(ctx, "in a spread, 'input' can only be used in the initial values of the accumulator");
+  }
   auto *node = make_node<input>(line_of(ctx), col_of(ctx));
   return by_type(venv.expected_type_for_input.value_or(dataflow_type::INT), [&](auto t)
                  {

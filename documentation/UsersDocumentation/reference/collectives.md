@@ -43,7 +43,7 @@ The type of the result is the type of the `@` expression; it must match the para
 ## Spread
 
 - The root is the node of the block whose output is spread (`source` above).
-- the `input` keyword refers to that output. It can only be used in the initial values of the accumulator. Using it in the body is not reported, but the generated C++ won't compile.
+- the `input` keyword refers to that output. It can only be used in the initial values of the accumulator: using it in the body or in the outputs is an error (`in a spread, 'input' can only be used in the initial values of the accumulator`).
 - On the root, the accumulator starts with its initial values. On every other node, it starts with the value sent by the parent node through the channel leading to this node.
 - Each receiving block linked to a node gets the `@` output computed on that node. Nodes without a receiving block still compute and send their outputs to the related channels.
 

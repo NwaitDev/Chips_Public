@@ -59,6 +59,7 @@ class visitor_env {
     std::vector<input*> m_collective_inputs;
     std::optional<dataflow_type> expected_type_for_input = std::nullopt;
     bool m_system_reached = false;
+    bool m_input_forbidden = false;
     std::vector<std::unordered_map<std::string, std::pair<block_type, std::string>>> m_block_scopes;
     std::vector<node_scope> m_block_node_scopes;
 

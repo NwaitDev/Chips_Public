@@ -2563,6 +2563,16 @@ void CodeGenListener::exitCollective_op_def(ChipsParser::Collective_op_defContex
     emitAggregateStructIfNeeded(ctx);
     const bool isCollect = !isSpreadOp(ctx);
 
+    if (!isCollect)
+    {
+        std::vector<ChipsParser::INPUTContext *> all, allowed;
+        collectInputContexts(ctx, all);
+        collectInputContexts(ctx->c_signature(), allowed);
+        for (auto *inp : all)
+            if (std::find(allowed.begin(), allowed.end(), inp) == allowed.end())
+                fail(inp, "in a spread, 'input' can only be used in the initial values of the accumulator");
+    }
+
     const std::string funcName = collectiveFunctionName(ctx);
     const std::string params = extractParameters(ctx);
 
