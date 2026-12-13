@@ -1332,7 +1332,7 @@ helper context Sequence(chips!collective_statement) def : extract_input_type(ext
 		) in
 	if accccc.error
 	then 
-		let err : String = 'ATL transformation error'.debug('Multiple types for the input parameter of collective functions are forbidden\nConfusions between '+accccc.possible_type) in
+		let err : String = 'ATL transformation error'.debug('Multiple types for the input parameter of collective functions are forbidden: Confusions between '+accccc.possible_type) in
 		OclUndefined
 	else
 		accccc.possible_type
@@ -2457,7 +2457,7 @@ helper def : staticDims(dims : Sequence(OclAny), mem : Sequence(OclAny), varName
 		if d.isStaticInt(mem->collect(v | v.name)) then
 			d.evaluate(Tuple{variables = mem}).value->first()
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('a dimension of ' + varName + ' cannot be computed statically, 1 is used instead') in
+			let a : OclAny = 'ATL transformation Error'.debug('a dimension of ' + varName + ' cannot be computed statically') in
 			1
 		endif
 	);
@@ -7775,7 +7775,7 @@ helper context chips!"chips::rvalues::primitive::operators::int::plus" def : eva
 					->collect(i | loperand.value->get(i) + roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on sum',
 				type= 'int',
@@ -7784,7 +7784,7 @@ helper context chips!"chips::rvalues::primitive::operators::int::plus" def : eva
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on sum',
 			type= 'int',
@@ -7810,7 +7810,7 @@ helper context chips!"chips::rvalues::primitive::operators::float::plus" def : e
 					->collect(i | loperand.value->get(i) + roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on sum',
 				type= 'float',
@@ -7819,7 +7819,7 @@ helper context chips!"chips::rvalues::primitive::operators::float::plus" def : e
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on sum',
 			type= 'float',
@@ -7845,7 +7845,7 @@ helper context chips!"chips::rvalues::primitive::operators::int::mult" def : eva
 					->collect(i | loperand.value->get(i) * roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on mult',
 				type= 'int',
@@ -7854,7 +7854,7 @@ helper context chips!"chips::rvalues::primitive::operators::int::mult" def : eva
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on mult',
 			type= 'int',
@@ -7880,7 +7880,7 @@ helper context chips!"chips::rvalues::primitive::operators::float::mult" def : e
 					->collect(i | loperand.value->get(i) * roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on mult',
 				type= 'float',
@@ -7889,7 +7889,7 @@ helper context chips!"chips::rvalues::primitive::operators::float::mult" def : e
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on mult',
 			type= 'float',
@@ -7915,7 +7915,7 @@ helper context chips!"chips::rvalues::primitive::operators::int::div" def : eval
 					->collect(i | loperand.value->get(i) div roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on div',
 				type= 'int',
@@ -7924,7 +7924,7 @@ helper context chips!"chips::rvalues::primitive::operators::int::div" def : eval
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on div',
 			type= 'int',
@@ -7950,7 +7950,7 @@ helper context chips!"chips::rvalues::primitive::operators::float::div" def :eva
 					->collect(i | loperand.value->get(i) / roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on div',
 				type= 'float',
@@ -7959,7 +7959,7 @@ helper context chips!"chips::rvalues::primitive::operators::float::div" def :eva
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on div',
 			type= 'float',
@@ -7985,7 +7985,7 @@ helper context chips!"chips::rvalues::primitive::operators::int::minus" def : ev
 					->collect(i | loperand.value->get(i) - roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on substraction',
 				type= 'int',
@@ -7994,7 +7994,7 @@ helper context chips!"chips::rvalues::primitive::operators::int::minus" def : ev
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on substraction',
 			type= 'int',
@@ -8020,7 +8020,7 @@ helper context chips!"chips::rvalues::primitive::operators::float::minus" def : 
 					->collect(i | loperand.value->get(i) - roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on substract',
 				type= 'float',
@@ -8029,7 +8029,7 @@ helper context chips!"chips::rvalues::primitive::operators::float::minus" def : 
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on substract',
 			type= 'float',
@@ -8055,7 +8055,7 @@ helper context chips!"chips::rvalues::primitive::operators::float::minus" def : 
 					->collect(i | loperand.value->get(i) mod roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot compute mod values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot compute mod values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on modulo',
 				type= 'int',
@@ -8064,7 +8064,7 @@ helper context chips!"chips::rvalues::primitive::operators::float::minus" def : 
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot compute mod values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot compute mod values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on modulo',
 			type= 'int',
@@ -12441,7 +12441,7 @@ helper context chips!"chips::rvalues::system::operators::int::plus" def : evalua
 					->collect(i | loperand.value->get(i) + roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on sum',
 				type= 'int',
@@ -12450,7 +12450,7 @@ helper context chips!"chips::rvalues::system::operators::int::plus" def : evalua
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on sum',
 			type= 'int',
@@ -12500,7 +12500,7 @@ helper context chips!"chips::rvalues::system::operators::float::plus" def : eval
 					->collect(i | loperand.value->get(i) + roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on sum',
 				type= 'float',
@@ -12509,7 +12509,7 @@ helper context chips!"chips::rvalues::system::operators::float::plus" def : eval
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot sum values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on sum',
 			type= 'float',
@@ -12559,7 +12559,7 @@ helper context chips!"chips::rvalues::system::operators::int::mult" def : evalua
 					->collect(i | loperand.value->get(i) * roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on mult',
 				type= 'int',
@@ -12568,7 +12568,7 @@ helper context chips!"chips::rvalues::system::operators::int::mult" def : evalua
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on mult',
 			type= 'int',
@@ -12618,7 +12618,7 @@ helper context chips!"chips::rvalues::system::operators::float::mult" def : eval
 					->collect(i | loperand.value->get(i) * roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on mult',
 				type= 'float',
@@ -12627,7 +12627,7 @@ helper context chips!"chips::rvalues::system::operators::float::mult" def : eval
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot multiply values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on mult',
 			type= 'float',
@@ -12677,7 +12677,7 @@ helper context chips!"chips::rvalues::system::operators::int::div" def : evaluat
 					->collect(i | loperand.value->get(i) div roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on div',
 				type= 'int',
@@ -12686,7 +12686,7 @@ helper context chips!"chips::rvalues::system::operators::int::div" def : evaluat
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on div',
 			type= 'int',
@@ -12736,7 +12736,7 @@ helper context chips!"chips::rvalues::system::operators::float::div" def : evalu
 					->collect(i | loperand.value->get(i) / roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on div',
 				type= 'float',
@@ -12745,7 +12745,7 @@ helper context chips!"chips::rvalues::system::operators::float::div" def : evalu
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot divide values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on div',
 			type= 'float',
@@ -12795,7 +12795,7 @@ helper context chips!"chips::rvalues::system::operators::int::minus" def : evalu
 					->collect(i | loperand.value->get(i) - roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on substraction',
 				type= 'int',
@@ -12804,7 +12804,7 @@ helper context chips!"chips::rvalues::system::operators::int::minus" def : evalu
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on substraction',
 			type= 'int',
@@ -12854,7 +12854,7 @@ helper context chips!"chips::rvalues::system::operators::float::minus" def : eva
 					->collect(i | loperand.value->get(i) - roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on substract',
 				type= 'float',
@@ -12863,7 +12863,7 @@ helper context chips!"chips::rvalues::system::operators::float::minus" def : eva
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot substract values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on substract',
 			type= 'float',
@@ -12913,7 +12913,7 @@ helper context chips!"chips::rvalues::system::operators::float::minus" def : eva
 					->collect(i | loperand.value->get(i) mod roperand.value->get(i))
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot compute mod values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot compute mod values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on modulo',
 				type= 'int',
@@ -12922,7 +12922,7 @@ helper context chips!"chips::rvalues::system::operators::float::minus" def : eva
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot compute mod values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot compute mod values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on modulo',
 			type= 'int',
@@ -13066,7 +13066,7 @@ helper def: lt(loperand : OclAny, roperand: OclAny, memory:TupleType(
 				}
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot compare (<) values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot compare (<) values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on <',
 				type= 'bool',
@@ -13075,7 +13075,7 @@ helper def: lt(loperand : OclAny, roperand: OclAny, memory:TupleType(
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot compare (<) values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot compare (<) values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on <',
 			type= 'bool',
@@ -13447,7 +13447,7 @@ helper def : compare(loperand : TupleType(name:String, value:Sequence(OclAny), t
 				}
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot compare ('+op+') values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot compare ('+op+') values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on '+op,
 				type= 'bool',
@@ -13456,7 +13456,7 @@ helper def : compare(loperand : TupleType(name:String, value:Sequence(OclAny), t
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot compare ('+op+') values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot compare ('+op+') values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on '+op,
 			type= 'bool',
@@ -13479,7 +13479,7 @@ helper def : logical(loperand : TupleType(name:String, value:Sequence(OclAny), t
 						endif)
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot apply '+op+' to values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot apply '+op+' to values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on '+op,
 				type= 'bool',
@@ -13488,7 +13488,7 @@ helper def : logical(loperand : TupleType(name:String, value:Sequence(OclAny), t
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot apply '+op+' to non bool values\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot apply '+op+' to non bool values: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on '+op,
 			type= 'bool',
@@ -13571,7 +13571,7 @@ helper def : eq(loperand : OclAny, roperand: OclAny, memory:TupleType(
 				}
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot compare (=) values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot compare (=) values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on =',
 				type= 'bool',
@@ -13580,7 +13580,7 @@ helper def : eq(loperand : OclAny, roperand: OclAny, memory:TupleType(
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot compare (=) values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot compare (=) values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on =',
 			type= 'bool',
@@ -13630,7 +13630,7 @@ helper def : neq(loperand : OclAny, roperand: OclAny, memory:TupleType(
 				}
 			}
 		else
-			let a : OclAny = 'ATL transformation Error'.debug('Cannot compare (!=) values of different dimensions\n'+loperand.name+' and '+roperand.name) in
+			let a : OclAny = 'ATL transformation Error'.debug('Cannot compare (!=) values of different dimensions: '+loperand.name+' and '+roperand.name) in
 			Tuple{
 				name='wrong dimensions on !=',
 				type= 'bool',
@@ -13639,7 +13639,7 @@ helper def : neq(loperand : OclAny, roperand: OclAny, memory:TupleType(
 			}
 		endif
 	else
-		let a : OclAny = 'ATL transformation Error'.debug('Cannot compare (!=) values of different types\n'+loperand.name+' and '+roperand.name) in
+		let a : OclAny = 'ATL transformation Error'.debug('Cannot compare (!=) values of different types: '+loperand.name+' and '+roperand.name) in
 		Tuple{
 			name='wrong types on !=',
 			type= 'bool',

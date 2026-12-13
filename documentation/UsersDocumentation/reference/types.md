@@ -34,7 +34,7 @@ A declared array is filled with `0`, `0.0` or `false` until it is assigned.
 
 Dimensions must be computable at compile time:
 
-- In functional blocks, a dimension must be an `int` expression made of literals, of variables that have a value known at compile time (without indexing), and of `+`, `-`, `*`, `/` and `%`. Otherwise, the transformation to BIP prints `a dimension of <name> cannot be computed statically, 1 is used instead`, while the generated C++ still uses the expression: the two disagree, so do not rely on it. (TO FIX SOMEDAY)
+- In functional blocks, a dimension must be an `int` expression made of literals, of variables that have a value known at compile time (without indexing), and of `+`, `-`, `*`, `/` and `%`. Otherwise, the transformation to BIP stops with `a dimension of <name> cannot be computed statically`.
 - For contextuals, dimensions must be constant expressions: referring to a variable results in a compile-time error. (TO FIX SOMEDAY)
 - In the system section, dimensions can use the system variables declared before them.
 
