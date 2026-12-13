@@ -18,6 +18,16 @@ Chips to BIP transformations are developed with ATL (ATL Transformation Language
   
 - The BIP metamodel comes from the [GitLab repository of the Verimag Laboratory](https://gricad-gitlab.univ-grenoble-alpes.fr/verimag/bip).
 
+## Pruning the BIP model
+
+`chips2bip.atl` builds the atom, compound and buffer types of every function definition, the connector types of every collective definition, and every port type, data type and function prototype they need, whether the system section uses them or not. `BipPrune` (`ChipsModel2BipModel/BipPrune.java`) is an optional pass on the generated XMI that removes what the root compound does not use. It is independent from Chips: it only follows the references of the BIP metamodel.
+
+- **Run it** with `chipsc --prune`, which writes `out.pruned.bip.xmi` (log in `BipPruneDebug.log`), or alone with `bipprune.sh [-r <root>] [-p] [-v] <BIP.ecore> <in.bip.xmi> <out.bip.xmi>`, or with `make prune IN=<model>.bip.xmi [OUT=...] [PRUNE_FLAGS="..."]` in `ChipsModel2BipModel`. `make` builds `BipPrune.class` along with the transformation.
+- **Algorithm**: starting from the root compound (`-r`, `SYSTEM_COMPOUND` by default), every top-level element of the package (atom, compound, connector, port and data types, constant data, prototypes) referenced by a kept element is kept, until nothing new is reached. The other top-level elements are removed.
+- **Prototypes**: function calls reference their prototype by `functionName` only, not by an EMF reference. Without `-p`, every prototype is kept. With `-p` (always passed by `chipsc`), a prototype is kept when a kept element calls a function of that name. Chips2Cpp still generates every function body, since it works from the `.chips` source.
+- **Name-based identifiers**: the BIP metamodel uses the `name` attribute as XMI identifier, and names such as `core`, `INIT` or `one_cepd` appear in every type. When EMF loads the XMI, a reference to such a name resolves to its first occurrence in the file, which may lie in another type. For this reason, only references whose target is itself a top-level element count as dependencies, and a reference that resolves into a removed element is pointed to a kept element of the same name before saving, so that its serialization does not change.
+- `-v` lists the removed elements. The pass exits with an error when the root compound does not exist or when a kept element still references a removed one.
+
 ## Mapping of Chips concepts to BIP
 
 TODO: what each Chips concept becomes in the BIP model:

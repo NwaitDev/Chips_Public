@@ -6,6 +6,7 @@ Since the compiler is broken down into several different programs, each stage ca
 | --- | --- |
 | Check parsing and typing only | `chipsc f.chips --chips-xmi` |
 | Inspect the ATL output | `chipsc f.chips --bip-xmi`, then open `out.bip.xmi` |
+| Check what pruning removes | `chipsc f.chips --bip-xmi --prune`, then compare `out.bip.xmi` and `out.pruned.bip.xmi`, or run `bipprune.sh -v` on `out.bip.xmi` |
 | Inspect the BIP text | `chipsc f.chips --bip` |
 | Inspect generated C++ | `chipsc f.chips --cpp-only`, then read `bip_importable.cpp` |
 | Rebuild without recompiling Chips | `chipsc <folder>/<pkg>.bip` |
