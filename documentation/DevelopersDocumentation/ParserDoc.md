@@ -18,5 +18,5 @@ chipsparser parses a `.chips` file with the ANTLR grammar, builds a typed AST wh
 Semantic errors go through `semantic_fail(ctx, message)`, which reports the line and column; `chipsc` remaps them to the original file when `--include` was used.
 
 
-For historical reasons (ie. no real technical reasons), the parser is currently developped in C++, based on ANTLR4. 
+For historical reasons (ie. no real technical reasons), the parser is currently developed in C++, based on ANTLR4. 
 Maybe it should have been developed with Java for compatibility with the Eclipse Modeling Framework (EMF) later used, but it was a little late to realize that.
