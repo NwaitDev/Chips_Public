@@ -2277,31 +2277,36 @@ helper def : MakeCoreTransitions(
 					thisModule.MakeDirectDataDeclarationReferenceExpression(starts))
 			}
 		endif in
+	let last : String = chain->last() in
 	init_transitions
 	->union(
 		thisModule.range(Sequence{chain->size()})->collect(i |
 			let src : String = chain->get(i) in
 			let dst : String = if i = chain->size() - 1 then chain->first() else chain->get(i + 1) endif in
+			let guard : bip!ValuedExpression =
+				if src = last then thisModule.MakeTicksComparison(ticks, false)
+				else thisModule.MakeTrivialGuard(true) endif in
 			if src = 'THEN' then
 				thisModule.MakeTransitionWithOperations(
 					states->get(src), states->get(dst), ports->get('then'),
-					thisModule.MakeTicksComparison(ticks, false),
+					guard,
 					Sequence{action, thisModule.MakeTicksIncrement(ticks)})
 			else if src = 'RECEIVE' then
 				thisModule.MakeTransitionWithOperations(
 					states->get(src), states->get(dst), ports->get('recv'),
-					thisModule.MakeTrivialGuard(true),
+					guard,
 					receive_actions)
 			else
 				thisModule.MakeTransition(
 					states->get(src), states->get(dst), ports->get(leaving_port->get(src)),
-					thisModule.MakeTrivialGuard(true))
+					guard)
 			endif endif
 		)
 	)
 	->append(
 		thisModule.MakeTransition(
-			states->get('THEN'), states->get('DONE'), ports->get('then'),
+			states->get(last), states->get('DONE'),
+			ports->get(if last = 'THEN' then 'then' else leaving_port->get(last) endif),
 			thisModule.MakeTicksComparison(ticks, true))
 	);
 
