@@ -131,7 +131,8 @@ namespace chips {
             primitive_statement<recurring_statement::DECLARATION>*,
             primitive_statement<recurring_statement::ASSIGNMENT>*,
             primitive_statement<recurring_statement::PROBE>*,
-            primitive_statement<recurring_statement::FROMFILE>*
+            primitive_statement<recurring_statement::FROMFILE>*,
+            primitive_statement<recurring_statement::RESET>*
         >;
 
     template<>

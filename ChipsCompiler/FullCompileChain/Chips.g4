@@ -286,6 +286,7 @@ statement
     | PROBE_KW L_PARENTH expr R_PARENTH SEMICOL             # StatementProbe
     | IDENTIFIER suffixes ASSIGN FROMFILE_KW L_PARENTH 
         STRING COMMA STRING R_PARENTH suffixes SEMICOL               # StatementFromFile
+    | RESET_KW L_PARENTH R_PARENTH SEMICOL                  # StatementReset
     ;
 
 s_statement
@@ -385,6 +386,7 @@ ACTUATOR_KW         : 'actuator';
 SENSOR_KW           : 'sensor';
 PROBE_KW            : 'probe';
 FROMFILE_KW         : 'fromfile';
+RESET_KW            : 'reset';
 ARROW               : '->';
 PLUS                : '+';
 MINUS               : '-';

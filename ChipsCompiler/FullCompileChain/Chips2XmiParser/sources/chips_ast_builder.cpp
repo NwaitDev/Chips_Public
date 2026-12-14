@@ -1204,6 +1204,8 @@ to_node_statement(const primitive_statement_variant &statement) {
   return std::visit([](auto *node) -> node_statement_variant{
     if constexpr (std::is_same_v<decltype(node), primitive_statement<recurring_statement::FROMFILE> *>)
       throw std::logic_error("fromfile cannot be used in a with section");
+    else if constexpr (std::is_same_v<decltype(node), primitive_statement<recurring_statement::RESET> *>)
+      throw std::logic_error("reset cannot be used in a with section");
     else
       return node;
   },
@@ -2217,6 +2219,27 @@ chips_ast_builder::visitStatementFromFile(ChipsParser::StatementFromFileContext 
                                              unquote(ctx->STRING(0)->getText()), mode, location);
   return std::vector<primitive_statement_variant>{primitive_statement_variant(
       static_cast<primitive_statement<recurring_statement::FROMFILE> *>(node))};
+}
+
+std::any
+chips_ast_builder::visitStatementReset(ChipsParser::StatementResetContext *ctx) {
+  VERBOSE_VISIT_ENTER
+  bool in_then = false;
+  for (antlr4::tree::ParseTree *up = ctx->parent; up != nullptr; up = up->parent)
+  {
+    if (dynamic_cast<ChipsParser::Then_sectionContext *>(up) != nullptr)
+    {
+      in_then = true;
+      break;
+    }
+  }
+  if (!in_then)
+  {
+    semantic_fail(ctx, "reset() can only be used in the then section of a function");
+  }
+  auto *node = make_node<reset_statement>(line_of(ctx), col_of(ctx));
+  return std::vector<primitive_statement_variant>{primitive_statement_variant(
+      static_cast<primitive_statement<recurring_statement::RESET> *>(node))};
 }
 
 std::any chips_ast_builder::visitC_loop_statement(

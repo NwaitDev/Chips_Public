@@ -332,6 +332,11 @@ void chips_ast2xmi_visitor::visit(probe_statement &node) {
   end_element();
 }
 
+void chips_ast2xmi_visitor::visit(reset_statement &node) {
+  begin_element("chips.statements.primitive", "reset", &node);
+  end_element();
+}
+
 void chips_ast2xmi_visitor::visit(fromfile_statement &node) {
   begin_element("chips.statements.primitive", "fromfile", &node);
   attribute("path", node.m_path);

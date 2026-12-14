@@ -1467,6 +1467,16 @@ public:
   void accept(chips_ast2xmi_visitor &v) override;
 };
 
+class reset_statement
+    : public statement<statement_env::DEFINITION, recurring_statement::RESET> {
+public:
+  reset_statement(int line, int column)
+      : ast_node(line, column),
+        statement<statement_env::DEFINITION, recurring_statement::RESET>(line, column) {}
+
+  void accept(chips_ast2xmi_visitor &v) override;
+};
+
 /**
  * Concrete class
  * Node of the AST that represents the ordered list of the statements

@@ -206,6 +206,7 @@
         <eStructuralFeatures xsi:type="ecore:EAttribute" name="mode" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
         <eStructuralFeatures xsi:type="ecore:EAttribute" name="location" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
       </eClassifiers>
+      <eClassifiers xsi:type="ecore:EClass" name="reset" eSuperTypes="#//statements/primitive_statement"/>
     </eSubpackages>
     <eSubpackages name="collective" nsURI="http://chips/statements/collective" nsPrefix="chips.statements.collective">
       <eClassifiers xsi:type="ecore:EClass" name="int_declaration" eSuperTypes="#//statements/collective_declaration">

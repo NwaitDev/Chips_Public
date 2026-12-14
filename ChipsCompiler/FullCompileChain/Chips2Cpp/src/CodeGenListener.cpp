@@ -478,6 +478,11 @@ std::string CodeGenListener::translateStatementBody(ChipsParser::StatementContex
         return translateFromFile(fromfile, indent);
     }
 
+    if (auto *reset = dynamic_cast<ChipsParser::StatementResetContext *>(stmt))
+    {
+        return translateReset(reset, indent);
+    }
+
     // std::string pad(indent, ' ');
     // std::string text("");
     // antlr4::misc::Interval interval = stmt->getSourceInterval();
@@ -489,6 +494,14 @@ std::string CodeGenListener::translateStatementBody(ChipsParser::StatementContex
     // std::cout << "(it has been copied verbatim)" << std::endl;
     // return pad + text + "\n";
     fail(stmt, "unsupported statement in definition '" + currentDefName() + "': " + sourceText(stmt));
+}
+
+std::string CodeGenListener::translateReset(ChipsParser::StatementResetContext *ctx, int indent)
+{
+    for (antlr4::tree::ParseTree *up = ctx->parent; up; up = up->parent)
+        if (dynamic_cast<ChipsParser::Then_sectionContext *>(up))
+            return std::string(indent, ' ') + "reset = true;\n";
+    fail(ctx, "reset() can only be used in the then section of a function");
 }
 
 std::string CodeGenListener::translateProbe(ChipsParser::StatementProbeContext *ctx, int indent)
@@ -544,6 +557,11 @@ bool CodeGenListener::containsSimulationOnlyStatements(antlr4::tree::ParseTree *
         if (containsSimulationOnlyStatements(child))
             return true;
     return false;
+}
+
+std::string CodeGenListener::resetParam()
+{
+    return "[[maybe_unused]] bool &reset";
 }
 
 std::string CodeGenListener::probeParams(antlr4::tree::ParseTree *defCtx)
@@ -1381,7 +1399,9 @@ void CodeGenListener::exitL_function_def(ChipsParser::L_function_defContext *ctx
         probeParams(ctx)};
 
     emitFunction("init_" + name, signature, initBody);
-    emitFunction("then_" + name, signature, thenBody);
+    std::vector<std::string> thenSignature = signature;
+    thenSignature.push_back(resetParam());
+    emitFunction("then_" + name, thenSignature, thenBody);
     emitDefaults(name, translateParams(ctx->df_parameter_decl()), ctx->df_parameter_decl());
 }
 void CodeGenListener::exitP_function_def(ChipsParser::P_function_defContext *ctx)
@@ -1405,7 +1425,9 @@ void CodeGenListener::exitP_function_def(ChipsParser::P_function_defContext *ctx
         probeParams(ctx)};
 
     emitFunction("init_" + name, signature, initBody);
-    emitFunction("then_" + name, signature, thenBody);
+    std::vector<std::string> thenSignature = signature;
+    thenSignature.push_back(resetParam());
+    emitFunction("then_" + name, thenSignature, thenBody);
     emitDefaults(name, translateParams(ctx->pdf_parameter_decl()), ctx->pdf_parameter_decl());
 }
 

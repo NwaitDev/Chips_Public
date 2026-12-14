@@ -24,6 +24,8 @@ void probe_statement::accept(chips_ast2xmi_visitor &v) { v.visit(*this); }
 
 void fromfile_statement::accept(chips_ast2xmi_visitor &v) { v.visit(*this); }
 
+void reset_statement::accept(chips_ast2xmi_visitor &v) { v.visit(*this); }
+
 void object_definition::accept(chips_ast2xmi_visitor &v) { v.visit(*this); }
 
 void logical_definition::accept(chips_ast2xmi_visitor &v) { v.visit(*this); }

@@ -157,6 +157,7 @@ namespace chips
     class statement_fillable;
     class probe_statement;
     class fromfile_statement;
+    class reset_statement;
 
 
     struct chips_ast2xmi_visitor;  
