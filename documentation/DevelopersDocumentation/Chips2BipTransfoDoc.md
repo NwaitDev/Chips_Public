@@ -43,7 +43,13 @@ TODO: what each Chips concept becomes in the BIP model:
 
 ## Ticks in BIP
 
-TODO: how a Chips tick is implemented with BIP ports and interactions, and how `-max-ticks` stops the core components.
+A Chips tick is one turn of the cycle of a core atom (see [Core automaton and reset](#core-automaton-and-reset)): receive the parameters, read the contextuals, run `then_<f>`, write the contextuals, send the outputs.
+
+- Each core has its own `int ticks` variable. It is set to `0` by the initial actions and by every `starts` transition, and incremented on the `THEN` transition, right after the call to `then_<f>`. The `then_<f>` call of tick `n` therefore sees `ticks == n`, and the generated C++ receives it as `chips_ticks` when the function uses `probe` or `fromfile`.
+- There is no global clock: cores only synchronize through the interactions of their `recv` and `send` ports with their input and output buffers, and of `readctx` / `writectx` with the contextuals of their node. A core can be several ticks ahead of a core it does not exchange data with.
+- `chipsc --max-ticks <n>` (1000 by default) is passed to Chips2Cpp as `-max-ticks`, which writes `constexpr int CHIPS_MAX_TICKS = <n>;` and `inline int chips_max_ticks()` in the generated header. The guards of the last state compare `ticks` with `chips_max_ticks()`: once `ticks >= chips_max_ticks()`, the last state goes to `DONE` instead of starting a new cycle. `DONE` can only be left by a reset, so a core that reaches it stops, and the run ends when the BIP engine finds no enabled interaction left.
+- Since the `THEN` transition has no guard and the test is made at the end of the cycle, a core runs `then_<f>` exactly `max(n, 1)` times, and the outputs and contextuals of its last tick are still sent and written.
+- A reset sets `ticks` back to `0` through the `starts` transition, so `--max-ticks` limits each run between two resets, not the whole simulation.
 
 ## Core automaton and reset
 
@@ -53,6 +59,52 @@ The behaviour of a core atom (`*_core`) is built by `MakeCoreTransitions`. Its s
 - `THEN` runs `then_<f>(..., reset_flag)` and `ticks = ticks + 1`, with no guard.
 - The last state goes back to the first state of the cycle when `ticks < chips_max_ticks() && !reset_flag`, and to `DONE` when `ticks >= chips_max_ticks()`. Both transitions are on the port the last state normally leaves on, so the last outputs are sent and the contextuals written before `DONE`.
 - When `reset_flag` is true, the last state goes to `RESETTING` on the port it normally leaves on, so the contextuals are written back and the outputs sent. `RESETTING` and `DONE` then go to `INIT` on the `reset` port. When the last state is `THEN`, there is nothing to write or send, and it goes to `INIT` on `reset` directly. The transitions to `INIT` run `resets = resets + 1`.
+
+The ports of the cycle are named after the function `f` in the generated BIP:
+
+| Step | Port in this document | Port in the generated BIP |
+|---|---|---|
+| start | `starts` | `starts_<f>_portdecl` |
+| receive | `recv` | `<f>_recv_portdecl` |
+| read contextuals | `readctx` | `<f>_read_ctx_portdecl` |
+| run the then section | `then` | `then_<f>_portdecl` |
+| write contextuals | `writectx` | `<f>_write_ctx_portdecl` |
+| send | `send` | `<f>_send_portdecl` |
+| reset | `reset` | `reset` |
+
+`starts` is also a constant parameter of the atom type (`const bool starts_<f>`). Every instance declaration gives it the value of `allParametersHaveDefaults`: it is true when every parameter of the function has a default value, so that the first cycle does not wait for inputs.
+
+All the transitions of a core, where *first* and *last* are the first and last states of its cycle:
+
+| Transition | Port | Guard | Actions |
+|---|---|---|---|
+| `INIT` → `RECEIVE` (with parameters only) | `starts` | `!starts_<f>` | `reset_flag = false; ticks = 0; defaults_<f>(...); init_<f>(...)` |
+| `INIT` → `READCTX`, or `THEN` without contextuals | `starts` | `starts_<f>`, or `true` without parameters | same as above |
+| `RECEIVE` → next state | `recv` | `true` | `chips_receive(<param>, <incoming>)` for each parameter (a stopped value keeps the previous one) |
+| `READCTX` → `THEN` | `readctx` | `true` | |
+| `THEN` → next state | `then` | `true` | `then_<f>(..., reset_flag); ticks = ticks + 1` |
+| `WRITECTX` → `SEND` (with outputs only) | `writectx` | `true` | |
+| *last* → *first* | port of *last* | `ticks < chips_max_ticks() && !reset_flag` | |
+| *last* → `DONE` | port of *last* | `ticks >= chips_max_ticks()` | |
+| *last* → `RESETTING` (with contextuals or outputs) | port of *last* | `reset_flag` | |
+| `RESETTING` → `INIT` (with contextuals or outputs) | `reset` | `reset_flag` | `resets = resets + 1` |
+| `THEN` → `INIT` (without contextuals nor outputs) | `reset` | `reset_flag` | `resets = resets + 1` |
+| `DONE` → `INIT` | `reset` | `reset_flag` | `resets = resets + 1` |
+
+`defaults_<f>` is only called when some parameters have default values. When the cycle is `THEN` alone, *first* and *last* are both `THEN`, and *last* → *first* is the `THEN` transition itself, with the `ticks < chips_max_ticks() && !reset_flag` guard.
+
+The eight possible cores, depending on whether the function has parameters (I), contextuals (C) and outputs (O). Sensors count as parameters, actuators as outputs.
+
+| I | C | O | Cycle | Last state | `RESETTING` |
+|---|---|---|---|---|---|
+| – | – | – | `THEN` | `THEN` | no |
+| ✓ | – | – | `RECEIVE` → `THEN` | `THEN` | no |
+| – | – | ✓ | `THEN` → `SEND` | `SEND` | yes |
+| ✓ | – | ✓ | `RECEIVE` → `THEN` → `SEND` | `SEND` | yes |
+| – | ✓ | – | `READCTX` → `THEN` → `WRITECTX` | `WRITECTX` | yes |
+| ✓ | ✓ | – | `RECEIVE` → `READCTX` → `THEN` → `WRITECTX` | `WRITECTX` | yes |
+| – | ✓ | ✓ | `READCTX` → `THEN` → `WRITECTX` → `SEND` | `SEND` | yes |
+| ✓ | ✓ | ✓ | `RECEIVE` → `READCTX` → `THEN` → `WRITECTX` → `SEND` | `SEND` | yes |
 
 The core declares the variables `ticks`, `reset_flag` (`bool`) and `resets` (`int`, passed to the generated C++ as `chips_resets` when the function uses `probe` or `fromfile`), and an internal port `reset` with no data, exported as `reset@0`.
 
