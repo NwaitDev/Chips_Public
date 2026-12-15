@@ -214,6 +214,16 @@ unique lazy rule MakeTicksDataDeclaration{
 	)
 }
 
+unique lazy rule MakeResetCountDataDeclaration{
+	from
+		functiondef : chips!function_definition
+
+	to datadecl : bip!AtomInternalDataDeclaration(
+		dataType <- thisModule.MakeBackendDataType('int'),
+		name <- 'resets'
+	)
+}
+
 helper def : MakeTicksComparison(
 	ticks : bip!AtomInternalDataDeclaration,
 	reached : Boolean) : bip!ValuedExpression =
@@ -2346,6 +2356,7 @@ helper def : MakeCoreTransitions(
 	ticks : bip!AtomInternalDataDeclaration,
 	receive_actions : Sequence(bip!Expression),
 	reset_flag : bip!AtomInternalDataDeclaration,
+	resets : bip!AtomInternalDataDeclaration,
 	starts_actions : Sequence(OclAny)) : Sequence(bip!Transition) =
 	let chain : Sequence(String) =
 		Sequence{'RECEIVE', 'READCTX', 'THEN', 'WRITECTX', 'SEND'}
@@ -2408,19 +2419,19 @@ helper def : MakeCoreTransitions(
 	->append(
 		thisModule.MakeTransition(
 			states->get(last), states->get('DONE'), ports->get(leaving_port->get(last)),
-			thisModule.MakeAndExpression(
-				thisModule.MakeTicksComparison(ticks, true),
-				thisModule.MakeNotResetFlag(reset_flag)))
+			thisModule.MakeTicksComparison(ticks, true))
 	)
 	->append(
-		thisModule.MakeTransition(
+		thisModule.MakeTransitionWithOperations(
 			states->get(last), states->get('INIT'), ports->get('reset'),
-			thisModule.MakeResetFlagReference(reset_flag))
+			thisModule.MakeResetFlagReference(reset_flag),
+			Sequence{thisModule.MakeTicksIncrement(resets)})
 	)
 	->append(
-		thisModule.MakeTransition(
+		thisModule.MakeTransitionWithOperations(
 			states->get('DONE'), states->get('INIT'), ports->get('reset'),
-			thisModule.MakeResetFlagReference(reset_flag))
+			thisModule.MakeResetFlagReference(reset_flag),
+			Sequence{thisModule.MakeTicksIncrement(resets)})
 	);
 
 unique lazy rule MakeResetFlagDataDeclaration{
@@ -2842,12 +2853,13 @@ unique lazy rule MakeCoreAtomType {
 		
 		ticks_aidd : bip!AtomInternalDataDeclaration = thisModule.MakeTicksDataDeclaration(chipsfunction);
 		reset_flag_aidd : bip!AtomInternalDataDeclaration = thisModule.MakeResetFlagDataDeclaration(chipsfunction);
+		resets_aidd : bip!AtomInternalDataDeclaration = thisModule.MakeResetCountDataDeclaration(chipsfunction);
 		max_ticks_prototype : bip!FunctionCallPrototype = thisModule.MakeNativeFunctionCallPrototype('chips_max_ticks', 'int');
 
 		uses_simulation_only_stts : Boolean = chipsfunction.usesSimulationOnlyStatements();
 		simulation_only_ppdecls : Sequence(TupleType(t:String, n:String)) =
 			if uses_simulation_only_stts then
-				Sequence{Tuple{t = 'const:string', n = 'chips_instance'}, Tuple{t = 'native:int', n = 'chips_ticks'}}
+				Sequence{Tuple{t = 'const:string', n = 'chips_instance'}, Tuple{t = 'native:int', n = 'chips_ticks'}, Tuple{t = 'native:int', n = 'chips_resets'}}
 			else
 				Sequence{}
 			endif;
@@ -2972,7 +2984,7 @@ unique lazy rule MakeCoreAtomType {
         internalPortDeclarations <- all_aipdecl,
         externalPortDeclarations <- Sequence{},
         behavior <- pn,
-        internalDataDeclarations <- aidd_input->union(aidd_incoming)->union(aidd_ctx)->union(aidd_inner)->union(aidd_output)->append(ticks_aidd)->append(reset_flag_aidd)
+        internalDataDeclarations <- aidd_input->union(aidd_incoming)->union(aidd_ctx)->union(aidd_inner)->union(aidd_output)->append(ticks_aidd)->append(reset_flag_aidd)->append(resets_aidd)
     ),
 
 	pn : bip!PetriNet(
@@ -3010,6 +3022,7 @@ unique lazy rule MakeCoreAtomType {
 			ticks_aidd,
 			receive_actions,
 			reset_flag_aidd,
+			resets_aidd,
 			Sequence{
 				thisModule.MakeStartsActions(
 					chipsfunction, ticks_aidd, reset_flag_aidd, aidd_input_data,
@@ -3025,6 +3038,10 @@ unique lazy rule MakeCoreAtomType {
 			Sequence{
 				thisModule.MakeAssignment(
 					thisModule.MakeDirectDataDeclarationReferenceExpression(ticks_aidd),
+					thisModule.MakeDirectIntegerExpression(0)
+				),
+				thisModule.MakeAssignment(
+					thisModule.MakeDirectDataDeclarationReferenceExpression(resets_aidd),
 					thisModule.MakeDirectIntegerExpression(0)
 				)
 			}
@@ -3139,7 +3156,8 @@ helper def : probeArguments(chipsfunction : chips!function_definition, ticks : b
 	if chipsfunction.usesSimulationOnlyStatements() then
 		Sequence{
 			thisModule.MakeDirectDataDeclarationReferenceExpression(thisModule.MakeProbeInstanceParameterDeclaration(chipsfunction)),
-			thisModule.MakeDirectDataDeclarationReferenceExpression(ticks)
+			thisModule.MakeDirectDataDeclarationReferenceExpression(ticks),
+			thisModule.MakeDirectDataDeclarationReferenceExpression(thisModule.MakeResetCountDataDeclaration(chipsfunction))
 		}
 	else
 		Sequence{}

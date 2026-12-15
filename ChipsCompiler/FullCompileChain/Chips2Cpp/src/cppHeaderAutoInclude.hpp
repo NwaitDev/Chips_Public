@@ -2125,10 +2125,11 @@ public:
         return files;
     }
 
-    void write(const std::string &instance, int ticks, const char *stem, const char *location,
+    void write(const std::string &base_instance, int ticks, int resets, const char *stem, const char *location,
                const char *expression, const std::vector<std::string> &fields)
     {
         const std::lock_guard<std::mutex> lock(mutex_);
+        const std::string instance = resets > 0 ? base_instance + "_reset" + std::to_string(resets) : base_instance;
         const std::string name = std::string(stem) + "_" + chips_probe_safe_name(instance) + ".csv";
         auto it = streams_.find(name);
         if (it == streams_.end())
@@ -2180,10 +2181,10 @@ private:
 };
 
 template <typename T>
-void chips_probe(const std::string &instance, int ticks, const char *stem, const char *location,
+void chips_probe(const std::string &instance, int ticks, int resets, const char *stem, const char *location,
                  const char *expression, const T &value)
 {
-    chips_probe_files::get().write(instance, ticks, stem, location, expression, chips_probe_fields(value));
+    chips_probe_files::get().write(instance, ticks, resets, stem, location, expression, chips_probe_fields(value));
 }
 
 #endif // CHIPS_HPP

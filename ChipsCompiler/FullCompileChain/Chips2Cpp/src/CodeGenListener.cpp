@@ -515,7 +515,7 @@ std::string CodeGenListener::translateProbe(ChipsParser::StatementProbeContext *
     const std::size_t line = location.rfind(':', column - 1);
     const std::string stem = currentDefName() + "_l" + location.substr(line + 1, column - line - 1) + "c" +
                              location.substr(column + 1);
-    return std::string(indent, ' ') + "chips_probe(chips_instance, chips_ticks, \"" + escapeCString(stem) + "\", \"" +
+    return std::string(indent, ' ') + "chips_probe(chips_instance, chips_ticks, chips_resets, \"" + escapeCString(stem) + "\", \"" +
            location + "\", \"" + escapeCString(sourceText(ctx->expr())) + "\", " +
            translateExpr(ctx->expr()) + ");\n";
 }
@@ -566,7 +566,7 @@ std::string CodeGenListener::resetParam()
 
 std::string CodeGenListener::probeParams(antlr4::tree::ParseTree *defCtx)
 {
-    return containsSimulationOnlyStatements(defCtx) ? "[[maybe_unused]] const std::string &chips_instance, [[maybe_unused]] int chips_ticks" : "";
+    return containsSimulationOnlyStatements(defCtx) ? "[[maybe_unused]] const std::string &chips_instance, [[maybe_unused]] int chips_ticks, [[maybe_unused]] int chips_resets" : "";
 }
 
 void CodeGenListener::collectFromFiles(antlr4::tree::ParseTree *node, std::vector<ChipsParser::StatementFromFileContext *> &out)

@@ -19,9 +19,9 @@ int main()
         chips_bool b({1});
         chips_float f({1}), g({1});
         bool reset = false;
-        init_writer(a, b, f, g, i, m, instance, 0);
+        init_writer(a, b, f, g, i, m, instance, 0, 0);
         for (int tick = 1; tick <= 4; ++tick)
-            then_writer(a, b, f, g, i, m, instance, tick, reset);
+            then_writer(a, b, f, g, i, m, instance, tick, 0, reset);
     }
     return failures;
 }
