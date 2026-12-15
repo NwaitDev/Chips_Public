@@ -46,10 +46,10 @@ TODO: what each Chips concept becomes in the BIP model:
 A Chips tick is one turn of the cycle of a core atom (see [Core automaton and reset](#core-automaton-and-reset)): receive the parameters, read the contextuals, run `then_<f>`, write the contextuals, send the outputs.
 
 - Each core has its own `int ticks` variable. It is set to `0` by the initial actions and by every `starts` transition, and incremented on the `THEN` transition, right after the call to `then_<f>`. The `then_<f>` call of tick `n` therefore sees `ticks == n`, and the generated C++ receives it as `chips_ticks` when the function uses `probe` or `fromfile`.
-- There is no global clock: cores only synchronize through the interactions of their `recv` and `send` ports with their input and output buffers, and of `readctx` / `writectx` with the contextuals of their node. A core can be several ticks ahead of a core it does not exchange data with.
+- There is no global clock: cores only synchronize through the interactions of their `recv` and `send` ports with their input and output buffers, and of `readctx` / `writectx` with the contextuals of their node. A core can be several ticks ahead of a core it does not exchange data with. However, the ticks difference between two directly interacting components can never be greater than one.
 - `chipsc --max-ticks <n>` (1000 by default) is passed to Chips2Cpp as `-max-ticks`, which writes `constexpr int CHIPS_MAX_TICKS = <n>;` and `inline int chips_max_ticks()` in the generated header. The guards of the last state compare `ticks` with `chips_max_ticks()`: once `ticks >= chips_max_ticks()`, the last state goes to `DONE` instead of starting a new cycle. `DONE` can only be left by a reset, so a core that reaches it stops, and the run ends when the BIP engine finds no enabled interaction left.
 - Since the `THEN` transition has no guard and the test is made at the end of the cycle, a core runs `then_<f>` exactly `max(n, 1)` times, and the outputs and contextuals of its last tick are still sent and written.
-- A reset sets `ticks` back to `0` through the `starts` transition, so `--max-ticks` limits each run between two resets, not the whole simulation.
+- A reset sets `ticks` back to `0` through the `starts` transition, so `--max-ticks` limits each run between two resets, not the whole simulation. This is the only way a Chips simulation can be an infinite loop. Be careful when using resets.
 
 ## Core automaton and reset
 
