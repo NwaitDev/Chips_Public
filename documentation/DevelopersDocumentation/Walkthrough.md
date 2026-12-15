@@ -13,6 +13,8 @@ A new statement touches up to six places, in the following order. Skip a step on
 
 ## Constructs handled only by Chips2Cpp
 
+`reset` is an example of a statement that goes through every step: a grammar alternative (`StatementReset`), an AST node and a semantic check in the parser, a metamodel class (`statements.primitive.reset`), a `translateReset` branch in Chips2Cpp, and new ports, transitions and connectors in the ATL rules (see [Core automaton and reset](./Chips2BipTransfoDoc.md#core-automaton-and-reset)).
+
 TODO: some statements, such as `fromfile`, only exist in `Chips.g4` and Chips2Cpp, and have no counterpart in the parser's AST, the metamodel or the ATL rules. Explain what chipsparser does with such a statement (ignored, rejected, type-checked?), whether this is intended, and when a new construct may skip steps 2 to 5.
 
 ## Checking the result

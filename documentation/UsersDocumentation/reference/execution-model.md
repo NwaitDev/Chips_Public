@@ -12,8 +12,10 @@ Each functional block instance has its own clock. A **tick** is one execution of
 
 A block with no parameter never waits for inputs. Blocks are synchronized only through their dataflows: sending an output from a component A and receiving it with a component B happen together, so a block cannot run its tick `n + 1` before the blocks feeding it have sent their outputs of tick `n`, and it cannot send its outputs of tick `n` before the blocks it feeds are ready to receive them.
 
-Each component's tick is updated right after the execution of its then section. So the first `then` section runs at tick `0`. Each block stops its execution instead of running its `then` section when its tick value is greater or equal to the number of ticks given by `chipsc --max-ticks` (1000 by default). The model also stops when no block can progress (a deadlock), for example when two blocks wait for each other's outputs.
-Therefore, a block which has inputs AND outputs, when no deadlock happens, receives its inputs on `tick=n`, achieves its `then` section on `tick=n`, increments its tick, and finally sends its outputs on `tick=n+1`. If `n+1` is greater or equal to the `--max-ticks` parameter, the components will receive their inputs on `tick=n+1`, and will stop interacting with anything right after, so no `then` section is running at `tick=n+1`.
+Each component's tick is updated right after the execution of its then section. So the first `then` section runs at tick `0`. At the end of each tick, after writing its contextuals and sending its outputs, a block stops if its tick value is greater or equal to the number of ticks given by `chipsc --max-ticks` (1000 by default). A block therefore runs its `then` section `--max-ticks` times (at least once), and the outputs and contextuals of its last tick are still sent and written. The model also stops when no block can progress (a deadlock), for example when two blocks wait for each other's outputs.
+Therefore, a block which has inputs AND outputs, when no deadlock happens, receives its inputs on `tick=n`, achieves its `then` section on `tick=n`, increments its tick, and finally sends its outputs on `tick=n+1`. If `n+1` is greater or equal to the `--max-ticks` parameter, the block stops right after sending these outputs, and does not wait for new inputs.
+
+Since the tick of a block goes back to `0` when it is reset (see [Reset](#reset)), `--max-ticks` limits each run of the block between two resets, not the whole simulation: a block that resets itself before reaching `--max-ticks` ticks never stops.
 
 ## Initialization
 
@@ -28,6 +30,16 @@ The variables declared directly in the `init` section form the **inner state** o
 - otherwise, it first waits for a value on each of its parameters.
 
 A loop of blocks feeding each other therefore needs at least one block whose parameters all have default values; otherwise every block waits for the others.
+
+## Reset
+
+A block calling `reset();` in its `then` section (see [Statements](statements.md#reset)) finishes the current tick, then goes back to its initial state instead of starting a new tick:
+
+1. it writes its contextuals back and sends its outputs, as at the end of any tick;
+2. its input and output buffers are emptied, at the same time as the block resets, so the values they still hold are lost. This includes the outputs just sent if the blocks they feed have not received them yet;
+3. it starts over as described in [Initialization](#initialization): its tick goes back to `0`, its parameters take their default values, and its `init` section runs again. The variables of its inner state are therefore set again by the `init` section; a value meant to survive a reset has to be kept elsewhere, for example in a contextual.
+
+Contextuals are not reset. The other blocks are not reset either: a block that was waiting for an output of the reset block keeps waiting until the reset block sends again.
 
 ## Update
 

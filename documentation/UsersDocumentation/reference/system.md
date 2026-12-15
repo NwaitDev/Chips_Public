@@ -4,7 +4,7 @@ The system section defines which components are part of the model and how they a
 
 A system section must be written at the end of each Chips file that is compiled. It allows you to:
 
-- use the same kinds of statements as in functional block definitions to define and modify dataflow variables, except `probe` and `fromfile`, which only make sense when simulating component behaviour;
+- use the same kinds of statements as in functional block definitions to define and modify dataflow variables, except `probe` and `fromfile`, which only make sense when simulating component behaviour, and `reset`, which only makes sense in a `then` section;
 - use functional block names as first-class types to define instances of logical and physical components;
 - specify which functional block output is plugged into which functional block input.
 

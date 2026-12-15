@@ -103,4 +103,4 @@ then { }
 - `actuator` is written after the arrow: `-> actuator name(expr)`.
 - The with section comes between the parameters and the `init` section. It declares the contextuals and channels of the physical, as for an object (see [Nodes](nodes.md)). It can also contain ordinary statements, but the variables they declare cannot be used in contextual declarations (whose dimensions and initial values must be constants) and do not exist outside the with section. (TO FIX, BECAUSE STATEMENTS SHOULD ALLOW TO SET CONTEXTUAL VALUES NICELY)
 - A physical reads and writes its own contextuals with `ctx.name`.
-- `fromfile` is not allowed in a with section; nor is `probe`.
+- `fromfile` is not allowed in a with section; nor are `probe` and `reset`.

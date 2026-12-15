@@ -69,6 +69,7 @@ probe(expr);
 - The files are written in the folder `<output folder>/<model>.probes`, where `<output folder>` is the folder given with `chipsc -o` (`CHIPS_GENERATED` by default). The files of the previous run are deleted.
 - After a run, `chipsc` gathers all the probes into `<output folder>/<model>.table.csv`, with one row per tick and one column per probe and instance. `--plot` also draws them in `probes.pdf`.
 - Probes in an `init` section are written with tick `0`; the probe statements of the first `then` section will report data for tick `1` if the `init` section contained a probe statement, otherwise, it will write for tick `0`.
+- After a block has been reset (see [`reset`](#reset)), its probes write to new files: the instance name gets the suffix `_reset<n>`, where `<n>` is the number of resets so far. For example, the probes of instance `c1` go to `..._c1.csv` until its first reset, then to `..._c1_reset1.csv`, then to `..._c1_reset2.csv`. `index.csv` and `<model>.table.csv` use the suffixed name too, so each run of the block has its own columns.
 
 ## `fromfile`
 
@@ -102,3 +103,16 @@ Errors:
 | `chips_fromfile: <loc>: tick <t> was missed (current tick is <n>)` | `TIMED`: a line's tick has already passed when it is read. |
 | `chips_fromfile: <loc>: no value before tick <t> (current tick is <n>)` | `TIMED`: the first line is for a later tick than the first read. |
 | `chips_fromfile: <loc>: line '<line>' has no value after its tick column` | `TIMED`: a line only has a tick. |
+
+## `reset`
+
+```
+reset();
+```
+
+- Only allowed in the `then` section of a functional block, including inside its `if` and `for` bodies. Anywhere else it is a compile-time error.
+- It takes no argument.
+- It does not interrupt the `then` section: the following statements still run, and calling `reset()` several times in a tick has the same effect as calling it once.
+- The tick ends normally: the contextuals are written back and the outputs are sent. Then, instead of starting a new tick, the block is reset, and the values still waiting in its input and output buffers are discarded.
+- The block then starts over as at the beginning of the model (see [Execution model](execution-model.md#reset)): its tick goes back to `0`, its parameters take their default values, and its `init` section runs again.
+- Contextuals are not reset: they belong to the node, not to the block.

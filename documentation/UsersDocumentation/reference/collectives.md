@@ -72,7 +72,7 @@ A block input that receives a stopped value keeps its previous value and is no l
 ## Restrictions
 
 - Contextuals are read-only in collective operations: `ctx.x = ...` is a compile-time error.
-- `probe` and `fromfile` cannot be used.
+- `probe`, `fromfile` and `reset` cannot be used.
 - `channel.acc` is meant for `collect` operations only (TO CHECK / REMOVE : in a `spread`, it reads the value being prepared for that channel).
 - `stop` can only appear as a whole expression: `x + stop` is a syntax error. It can still be given as a function argument: `isFresh(stop)` is `false`.
 - The `@` output has one expression. The grammar accepts several, to allow aggregated types in a future version, but only the first one is used.

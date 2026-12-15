@@ -37,6 +37,7 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `cannot iterate over the result of '<f>'` | `for ... in f(...)` with `f` other than `range`, `zeros`, `ones`. | Store the result in a variable and loop over it. |
 | `probe can only be used in the init and then sections of a function` | `probe` in a with section, a collective or the system section. | — |
 | `fromfile can only be used in the init and then sections of a function` | Same for `fromfile`. | — |
+| `reset() can only be used in the then section of a function` | `reset()` in an `init` or with section, a collective or the system section. | Move it to the `then` section. |
 | `output '<o>' has several expressions, Chips 1.1 allows one` | `-> out(a, b)` in a block. | One expression per output. |
 | `duplicate output / parameter / sensor / actuator '<n>'` | Two outputs or parameters with the same name. | Rename. |
 | `'<name>' is already defined` | Two definitions (logical, physical, object or collective operation) with the same name. | Rename one of them. |
@@ -55,7 +56,7 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `output for '<x>' provides n expression(s), expected m (or a single stop) ...` | Output with the wrong number of expressions. | One per accumulator variable. |
 | `conflicting types inferred for 'input' ...` | `input` used with different types in one operation. | — |
 | `in a spread, 'input' can only be used in the initial values of the accumulator` | `input` in the body or the outputs of a `spread`. | Copy it into an accumulator variable: `spread (int d = input) ...`, then use `d`. |
-| `this statement is not allowed in the system section` | `ctx.x = ...`, `probe` or `fromfile` in the system section. | — |
+| `this statement is not allowed in the system section` | `ctx.x = ...`, `probe` or `fromfile` in the system section (`reset()` gets its own message above). | — |
 | `unsupported statement in definition '<D>'` / `unsupported statement in collective definition '<D>'` | A statement the C++ generator does not translate yet. | Report it to the Chips developers. |
 
 Messages from the transformation to BIP that do not stop compilation but usually mean the model is wrong: `a dimension of <x> cannot be computed statically, 1 is used instead`, `no node linked to <block> holds a contextual variable named <x>`, `Cannot plug (feeding) ... already connected`, `Duplicate channel / contextual with name "<x>" ignored`.

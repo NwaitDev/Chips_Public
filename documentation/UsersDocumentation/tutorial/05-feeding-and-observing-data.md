@@ -27,7 +27,7 @@ system {
 }
 ```
 
-Each `probe` statement writes one CSV file per component instance, named `<definition>_l<line>c<column>_<instance>.csv`. For example, the first probe above writes `counter_l10c5_c1.csv`.
+Each `probe` statement writes one CSV file per component instance, named `<definition>_l<line>c<column>_<instance>.csv`. For example, the first probe above writes `counter_l10c5_c1.csv`. After an instance has been reset with `reset();`, its probes write to new files, named with `<instance>_reset<n>` (`counter_l10c5_c1_reset1.csv`, ...).
 These files go into the folder `<input file without extension>.probes` when the system runs. The files written by the previous run are deleted.
 
 Each line starts with the tick number, followed by the value:

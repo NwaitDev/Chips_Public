@@ -2421,11 +2421,25 @@ helper def : MakeCoreTransitions(
 			states->get(last), states->get('DONE'), ports->get(leaving_port->get(last)),
 			thisModule.MakeTicksComparison(ticks, true))
 	)
-	->append(
-		thisModule.MakeTransitionWithOperations(
-			states->get(last), states->get('INIT'), ports->get('reset'),
-			thisModule.MakeResetFlagReference(reset_flag),
-			Sequence{thisModule.MakeTicksIncrement(resets)})
+	->union(
+		if last = 'THEN' then
+			Sequence{
+				thisModule.MakeTransitionWithOperations(
+					states->get(last), states->get('INIT'), ports->get('reset'),
+					thisModule.MakeResetFlagReference(reset_flag),
+					Sequence{thisModule.MakeTicksIncrement(resets)})
+			}
+		else
+			Sequence{
+				thisModule.MakeTransition(
+					states->get(last), states->get('RESETTING'), ports->get(leaving_port->get(last)),
+					thisModule.MakeResetFlagReference(reset_flag)),
+				thisModule.MakeTransitionWithOperations(
+					states->get('RESETTING'), states->get('INIT'), ports->get('reset'),
+					thisModule.MakeResetFlagReference(reset_flag),
+					Sequence{thisModule.MakeTicksIncrement(resets)})
+			}
+		endif
 	)
 	->append(
 		thisModule.MakeTransitionWithOperations(
@@ -2778,10 +2792,11 @@ unique lazy rule MakeCoreAtomType {
 			}
 			->union(if has_inputs then Map{('RECEIVE', thisModule.MakeState('RECEIVE'))} else Map{} endif)
 			->union(if has_outputs then Map{('SEND', thisModule.MakeState('SEND'))} else Map{} endif)
-			->union(if has_ctx then Map{('READCTX', thisModule.MakeState('READCTX')), ('WRITECTX', thisModule.MakeState('WRITECTX'))} else Map{} endif);
+			->union(if has_ctx then Map{('READCTX', thisModule.MakeState('READCTX')), ('WRITECTX', thisModule.MakeState('WRITECTX'))} else Map{} endif)
+			->union(if has_outputs or has_ctx then Map{('RESETTING', thisModule.MakeState('RESETTING'))} else Map{} endif);
 
 		all_states : Sequence(bip!State) =
-			Sequence{'INIT', 'RECEIVE', 'THEN', 'SEND', 'READCTX', 'WRITECTX', 'DONE'}
+			Sequence{'INIT', 'RECEIVE', 'THEN', 'SEND', 'READCTX', 'WRITECTX', 'RESETTING', 'DONE'}
 			->select(n | not states_map->get(n).oclIsUndefined())
 			->collect(n | states_map->get(n));
 

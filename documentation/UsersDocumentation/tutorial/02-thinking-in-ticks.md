@@ -95,4 +95,25 @@ When simulating the execution of such model, only the sub-system composed of `u`
 This is why, when compiling and running this system, only `u` and `i` have a column generated in the `.table.csv` file produced by the execution.
 
 
+## Restarting a block with `reset()`
+
+A block can bring itself back to its initial state by calling `reset();` in its `then` section. At the end of that tick, it sends its outputs as usual, then starts over as if the model had just been launched: tick `0`, default parameter values, and a new run of its `init` section.
+
+```c
+logical Counter()
+init {
+    int count = 0;
+} then {
+    count = count + 1;
+    probe(count);
+    if (count == 3) {
+        reset();
+    }
+} -> value(count)
+```
+
+`Counter` counts `1, 2, 3`, then resets and counts `1, 2, 3` again, forever: its tick never gets past `3`, so `--max-ticks` never stops it. Since the `init` section runs again, `count` is set back to `0` by it; the same would happen to a variable used to remember that the block has already been reset.
+
+The probes of `Counter` write to a new file after each reset, with the suffix `_reset1`, `_reset2`, ... added to the instance name.
+
 See also: [Execution model](../reference/execution-model.md).

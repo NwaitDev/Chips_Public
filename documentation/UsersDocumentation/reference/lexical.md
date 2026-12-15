@@ -9,7 +9,7 @@ The following words are reserved by [Chips.g4](../../../ChipsCompiler/FullCompil
 | Definitions | `logical`, `physical`, `object`, `spread`, `collect`, `among` |
 | Sections | `init`, `then`, `with`, `system` (also written `SYSTEM`) |
 | Types | `int`, `float`, `bool` |
-| Statements | `for`, `in`, `if`, `else`, `link`, `to`, `probe`, `fromfile` |
+| Statements | `for`, `in`, `if`, `else`, `link`, `to`, `probe`, `fromfile`, `reset` |
 | Nodes and physicals | `ctx`, `sensor`, `actuator` |
 | Collective operations | `input`, `stop`, `default`, `@` |
 | Literals | `true`, `false` |
