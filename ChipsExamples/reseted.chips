@@ -1,0 +1,88 @@
+object Support with {
+    ctx int h = 0;
+    // perfect example of using a bug as a feature:
+    // currently, no way to reset contextual data
+    // /!\ if it is fixed, this program might go 
+    // for infinite loops 
+}
+
+logical helloworld0()
+init {
+    int inside_ticks = 0;
+} then {
+    ctx.h = ctx.h + 1;
+    if((inside_ticks > 10) && (ctx.h<100)){
+        reset();
+    }
+    inside_ticks = inside_ticks + 1;
+}
+
+logical helloworld1()
+init {
+    int inside_ticks = 0;
+} then {
+    ctx.h = ctx.h + 1;
+    if((inside_ticks > 10) && (ctx.h<100)){
+        reset();
+    }
+    inside_ticks = inside_ticks + 1;
+} ->out(inside_ticks)
+
+logical helloworld2(int param)
+init {
+    int inside_ticks = 0;
+} then {
+    ctx.h = ctx.h + 1;
+    if((inside_ticks > 10) && (ctx.h<100)){
+        reset();
+    }
+    inside_ticks = inside_ticks + 1;
+}
+
+
+logical helloworld3(int param = 0)
+init {
+    int inside_ticks = 0;
+} then {
+    ctx.h = ctx.h + 1;
+    if((inside_ticks > 10) && (ctx.h<100)){
+        reset();
+    }
+    inside_ticks = inside_ticks + 1;
+}->out(inside_ticks)
+
+physical helloworld4()
+with {
+    ctx int hp = 1;
+    // still need to do something about that
+    // currently no way to reset contextual data because
+    // they are out of the resetable components
+} init {
+    int inside_ticks = 0;
+} then {
+    ctx.hp = ctx.hp + 1;
+    if((inside_ticks > 10) && (ctx.hp<5)){
+        reset();
+    }
+    inside_ticks = inside_ticks + 1;
+}
+
+system {
+    Support spt;
+    helloworld0 h0;
+    helloworld1 h1;
+    helloworld2 h2;
+    helloworld3 h3; helloworld3 h3_2;
+    
+    link h0 to spt;
+    link h1 to spt;
+    link h2 to spt;
+    link h3 to spt;
+    link h3_2 to spt;
+
+    helloworld4 h4;
+    h2.param(h1.out);
+    h3.param(h3_2.out);
+    h3_2.param(h3.out);
+
+}
