@@ -2034,7 +2034,7 @@ lazy rule MakeConstantPetriNet {
 	)
 }
 
-helper def : MakeBufferResetAction(aidd : bip!AtomInternalDataDeclaration, type : String) : bip!Expression =
+helper def : MakeBufferHardResetAction(aidd : bip!AtomInternalDataDeclaration, type : String) : bip!Expression =
 	thisModule.MakeAssignment(
 		thisModule.MakeDirectDataDeclarationReferenceExpression(aidd),
 		thisModule.MakeChipsInitialValue(
@@ -2048,28 +2048,28 @@ lazy rule MakeBufferPetriNet {
 	from
 		aipd_in:bip!AtomInternalPortDeclaration,
 		aipd_out:bip!AtomInternalPortDeclaration,
-		aipd_reset:bip!AtomInternalPortDeclaration,
+		aipd_hard_reset:bip!AtomInternalPortDeclaration,
 		aidd:bip!AtomInternalDataDeclaration,
 		type:String
 
 	to pn : bip!PetriNet(
 		states <- Sequence{rcv_state, snd_state},
 		initStates <- Sequence{rcv_state},
-		transitions <- Sequence{t_snd_to_rcv, t_rcv_to_snd, t_rcv_reset, t_snd_reset}
+		transitions <- Sequence{t_snd_to_rcv, t_rcv_to_snd, t_rcv_hard_reset, t_snd_hard_reset}
 	),
 
-	t_rcv_reset : bip!Transition(
+	t_rcv_hard_reset : bip!Transition(
 		sources <- Sequence{rcv_state},
 		destinations <- Sequence{rcv_state},
-		triggerPort <- aipd_reset,
-		actions <- Sequence{thisModule.MakeBufferResetAction(aidd, type)}
+		triggerPort <- aipd_hard_reset,
+		actions <- Sequence{thisModule.MakeBufferHardResetAction(aidd, type)}
 	),
 
-	t_snd_reset : bip!Transition(
+	t_snd_hard_reset : bip!Transition(
 		sources <- Sequence{snd_state},
 		destinations <- Sequence{rcv_state},
-		triggerPort <- aipd_reset,
-		actions <- Sequence{thisModule.MakeBufferResetAction(aidd, type)}
+		triggerPort <- aipd_hard_reset,
+		actions <- Sequence{thisModule.MakeBufferHardResetAction(aidd, type)}
 	),
 
 	t_rcv_to_snd : bip!Transition(
@@ -2554,24 +2554,24 @@ unique lazy rule MakeSoftResetAtomInternalPortDeclaration{
 	)
 }
 
-unique lazy rule MakeResetAtomInternalPortDeclaration{
+unique lazy rule MakeBufferHardResetAtomInternalPortDeclaration{
 	from
 		owner : String
 
 	to port : bip!AtomInternalPortDeclaration(
 		portType <- thisModule.getPortType(Sequence{}),
-		name <- 'reset',
+		name <- 'hard_@0reset',
 		dataParameters <- Sequence{}
 	)
 }
 
-unique lazy rule MakeResetAtomExportPortDeclaration{
+unique lazy rule MakeBufferHardResetAtomExportPortDeclaration{
 	from
 		aipd : bip!AtomInternalPortDeclaration
 
 	to aepd : bip!AtomExportPortDeclaration(
 		portType <- thisModule.getPortType(Sequence{}),
-		name <- 'reset@0',
+		name <- 'hard_@0reset@0',
 		portDeclarationReferences <- Sequence{aipd}
 	)
 }
@@ -3320,23 +3320,23 @@ unique lazy rule MakeMonotypeBufferType{
 		aidd:bip!AtomInternalDataDeclaration = 
 			thisModule.MakeMonotypeBufferTypeInternalDataDeclaration(type);
 
-		aipd_reset:bip!AtomInternalPortDeclaration =
-			thisModule.MakeResetAtomInternalPortDeclaration('buffer_'+type);
+		aipd_hard_reset:bip!AtomInternalPortDeclaration =
+			thisModule.MakeBufferHardResetAtomInternalPortDeclaration(type);
 
-		aepd_reset:bip!AtomExportPortDeclaration =
-			thisModule.MakeResetAtomExportPortDeclaration(aipd_reset);
+		aepd_hard_reset:bip!AtomExportPortDeclaration =
+			thisModule.MakeBufferHardResetAtomExportPortDeclaration(aipd_hard_reset);
 	}
 	
 	to 
 		buffer: bip!AtomType(
 			name <- type + '_buffer_t',
 	        native <- false,
-	        exportedPortDeclarations <- Sequence{aepd_in,aepd_out,aepd_reset},
+	        exportedPortDeclarations <- Sequence{aepd_in,aepd_out,aepd_hard_reset},
 	        dataParameterDeclarations <- Sequence{}, -- should stay empty for that type
-	        internalPortDeclarations <- Sequence{aipd_in,aipd_out,aipd_reset},
-	        behavior <- thisModule.MakeBufferPetriNet(aipd_in,aipd_out,aipd_reset,aidd,type),
+	        internalPortDeclarations <- Sequence{aipd_in,aipd_out,aipd_hard_reset},
+	        behavior <- thisModule.MakeBufferPetriNet(aipd_in,aipd_out,aipd_hard_reset,aidd,type),
 	        internalDataDeclarations <- Sequence{aidd},
-	        exportPortDeclarations <- Sequence{aepd_in,aepd_out,aepd_reset}
+	        exportPortDeclarations <- Sequence{aepd_in,aepd_out,aepd_hard_reset}
 		),
 
 		aepd_in : bip!AtomExportPortDeclaration(
@@ -3394,7 +3394,7 @@ unique lazy rule MakeMonotypeBufferType{
 					('aipd_out', aipd_out),
 					('aepd_in', aepd_in),
 					('aepd_out', aepd_out),
-					('aepd_reset', aepd_reset)
+					('aepd_hard_reset', aepd_hard_reset)
 				}
 			);
 		thisModule.dictionary <- thisModule.dictionary
@@ -4871,7 +4871,7 @@ unique lazy rule MakeOne2ManyConnectorDeclaration{
 	)
 }
 
-unique lazy rule MakeResetConnectorPortParameterDeclaration{
+unique lazy rule MakeHardResetConnectorPortParameterDeclaration{
 	from
 		nbports : Integer,
 		exported : Boolean,
@@ -4884,18 +4884,18 @@ unique lazy rule MakeResetConnectorPortParameterDeclaration{
 	)
 }
 
-unique lazy rule MakeResetConnectorExportedPortDeclaration{
+unique lazy rule MakeHardResetConnectorExportedPortDeclaration{
 	from
 		nbports : Integer
 
 	to epd : bip!ConnectorExportedPortDeclaration(
 		portType <- thisModule.getPortType(Sequence{}),
-		name <- 'reset_exported_port',
+		name <- 'hard_reset_exported_port',
 		dataParameters <- Sequence{}
 	)
 }
 
-unique lazy rule MakeResetConnectorType{
+unique lazy rule MakeHardResetConnectorType{
 	from
 		nbports : Integer,
 		exported : Boolean
@@ -4903,14 +4903,14 @@ unique lazy rule MakeResetConnectorType{
 	using{
 		cppds : Sequence(bip!ConnectorPortParameterDeclaration) =
 			thisModule.range(Sequence{nbports})
-			->collect(i | thisModule.MakeResetConnectorPortParameterDeclaration(nbports, exported, i));
+			->collect(i | thisModule.MakeHardResetConnectorPortParameterDeclaration(nbports, exported, i));
 	}
 
 	to ct : bip!ConnectorType(
-		name <- 'reset_' + (if exported then 'exported_' else '' endif) + nbports.toString() + '_t',
+		name <- 'hard_reset_' + (if exported then 'exported_' else '' endif) + nbports.toString() + '_t',
 		ports <- cppds,
 		exportedPortDeclaration <-
-			if exported then thisModule.MakeResetConnectorExportedPortDeclaration(nbports) else OclUndefined endif,
+			if exported then thisModule.MakeHardResetConnectorExportedPortDeclaration(nbports) else OclUndefined endif,
 		dataDeclarations <- Sequence{},
 		interactions <- Sequence{},
 		interactionDefinition <- thisModule.MakeConnectorInteractionNestedDefinition(cppds)
@@ -4929,42 +4929,42 @@ unique lazy rule MakeResetConnectorType{
 	}
 }
 
-helper def : MakeResetConnectorDeclaration(
+helper def : MakeHardResetConnectorDeclaration(
 	name : String,
 	ports : Sequence(bip!SubPortDeclarationReference),
 	exported : Boolean) : bip!ConnectorDeclaration =
 	thisModule.MakeConnectorDeclaration(
 		name,
-		thisModule.MakeResetConnectorType(ports->size(), exported),
+		thisModule.MakeHardResetConnectorType(ports->size(), exported),
 		ports->augmentWithIindex()->collect(t |
 			thisModule.MakePortDeclarationReferenceParameter(
-				thisModule.MakeResetConnectorPortParameterDeclaration(ports->size(), exported, t.iindex),
+				thisModule.MakeHardResetConnectorPortParameterDeclaration(ports->size(), exported, t.iindex),
 				t.data
 			)
 		)
 	);
 
-unique lazy rule MakeCompoundResetExportPortDeclaration{
+unique lazy rule MakeCompoundHardResetExportPortDeclaration{
 	from
 		spdr : bip!SubPortDeclarationReference
 
 	to cepd : bip!CompoundExportPortDeclaration(
 		portType <- thisModule.getPortType(Sequence{}),
-		name <- 'reset@0',
+		name <- 'hard_@0@0reset@0',
 		dataParameters <- Sequence{},
 		portDeclarationReferences <- Sequence{spdr}
 	)
 }
 
-helper def : MakeBufferCompoundReset(
+helper def : MakeBufferCompoundHardReset(
 	buffers : Sequence(OclAny),
 	name : String) : TupleType(connector : bip!ConnectorDeclaration, export : bip!CompoundExportPortDeclaration) =
 	let connector : bip!ConnectorDeclaration =
-		thisModule.MakeResetConnectorDeclaration(
-			name,
+		thisModule.MakeHardResetConnectorDeclaration(
+			buffers->iterate(t ; acc : String = '' | acc + t.type) + '_' + name,
 			buffers->collect(t |
 				thisModule.MakeComponentSubPortDeclarationReference(
-					thisModule.dictionary->get('MonotypeBufferTypes')->get(t.type)->get('aepd_reset'),
+					thisModule.dictionary->get('MonotypeBufferTypes')->get(t.type)->get('aepd_hard_reset'),
 					t.buf
 				)
 			),
@@ -4972,9 +4972,9 @@ helper def : MakeBufferCompoundReset(
 		) in
 	Tuple{
 		connector = connector,
-		export = thisModule.MakeCompoundResetExportPortDeclaration(
+		export = thisModule.MakeCompoundHardResetExportPortDeclaration(
 			thisModule.MakeConnectorSubPortDeclarationReference(
-				thisModule.MakeResetConnectorExportedPortDeclaration(buffers->size()),
+				thisModule.MakeHardResetConnectorExportedPortDeclaration(buffers->size()),
 				connector
 			)
 		)
@@ -5038,8 +5038,8 @@ unique lazy rule MakeInputBufferType{
 				}
 			);
 		
-		reset_elements : TupleType(connector : bip!ConnectorDeclaration, export : bip!CompoundExportPortDeclaration) =
-			thisModule.MakeBufferCompoundReset(indexed_typed_monotype_buffers, 'reset_input_buffers');
+		hard_reset_elements : TupleType(connector : bip!ConnectorDeclaration, export : bip!CompoundExportPortDeclaration) =
+			thisModule.MakeBufferCompoundHardReset(indexed_typed_monotype_buffers, 'hard_reset_input_buffers');
 
 		epds:Sequence(bip!CompoundExportPortDeclaration) = indexed_typed_monotype_buffers->collect(
 			t | thisModule.MakeCompoundExportPortDeclaration(
@@ -5062,12 +5062,12 @@ unique lazy rule MakeInputBufferType{
 	to ibt : bip!CompoundType(
 		name <- ordered_types->iterate(s ; acc:String = ''| acc+s)+'_input_buffer_t',
         native <- false,
-        exportedPortDeclarations <- epds->append(exported_one)->append(reset_elements.export),
+        exportedPortDeclarations <- epds->append(exported_one)->append(hard_reset_elements.export),
         exportedDataDeclarations <- Sequence{},
 		dataParameterDeclarations <- Sequence{},
 		componentDeclarations <- indexed_typed_monotype_buffers->collect(t|t.buf),
-		connectorDeclarations <- Sequence{input_connector_decl, reset_elements.connector},
-		exportPortDeclarations <- epds->append(exported_one)->append(reset_elements.export)
+		connectorDeclarations <- Sequence{input_connector_decl, hard_reset_elements.connector},
+		exportPortDeclarations <- epds->append(exported_one)->append(hard_reset_elements.export)
 	)
 
 	do {
@@ -5083,7 +5083,7 @@ unique lazy rule MakeInputBufferType{
 				Map{
 					('einputs', epds),
 					('eoutput', exported_one),
-					('ereset', reset_elements.export)
+					('ehard_reset', hard_reset_elements.export)
 				}
 			);
 		thisModule.dictionary <- thisModule.dictionary
@@ -5158,8 +5158,8 @@ unique lazy rule MakeOutputBufferType{
 					)
 				}
 			);
-		reset_elements : TupleType(connector : bip!ConnectorDeclaration, export : bip!CompoundExportPortDeclaration) =
-			thisModule.MakeBufferCompoundReset(indexed_typed_monotype_buffers, 'reset_output_buffers');
+		hard_reset_elements : TupleType(connector : bip!ConnectorDeclaration, export : bip!CompoundExportPortDeclaration) =
+			thisModule.MakeBufferCompoundHardReset(indexed_typed_monotype_buffers, 'hard_reset_output_buffers');
 
 		epds : Sequence(bip!CompoundExportPortDeclaration) = indexed_typed_monotype_buffers->collect(
 			t | thisModule.MakeCompoundExportPortDeclaration(
@@ -5181,12 +5181,12 @@ unique lazy rule MakeOutputBufferType{
 	to obt : bip!CompoundType(
 		name <- ordered_types->iterate(s ; acc:String = ''| acc+s)+'_output_buffer_t',
         native <- false,
-        exportedPortDeclarations <- epds->append(exported_one)->append(reset_elements.export),
+        exportedPortDeclarations <- epds->append(exported_one)->append(hard_reset_elements.export),
         exportedDataDeclarations <- Sequence{},
 		dataParameterDeclarations <- Sequence{},
 		componentDeclarations <- indexed_typed_monotype_buffers->collect(t|t.buf),
-		connectorDeclarations <- Sequence{output_connector_decl, reset_elements.connector},
-		exportPortDeclarations <- epds->append(exported_one)->append(reset_elements.export)
+		connectorDeclarations <- Sequence{output_connector_decl, hard_reset_elements.connector},
+		exportPortDeclarations <- epds->append(exported_one)->append(hard_reset_elements.export)
 	)
 
 	do {
@@ -5202,7 +5202,7 @@ unique lazy rule MakeOutputBufferType{
 				Map{
 					('eoutputs', epds),
 					('einput', exported_one),
-					('ereset', reset_elements.export)
+					('ehard_reset', hard_reset_elements.export)
 				}
 			);
 		thisModule.dictionary <- thisModule.dictionary
