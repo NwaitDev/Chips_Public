@@ -2353,6 +2353,7 @@ helper def : MakeCoreTransitions(
 	receive_actions : Sequence(bip!Expression),
 	reset_flag : bip!AtomInternalDataDeclaration,
 	resets : bip!AtomInternalDataDeclaration,
+	simulation_reset : bip!AtomInternalDataDeclaration,
 	starts_actions : Sequence(OclAny)) : Sequence(bip!Transition) =
 	let chain : Sequence(String) =
 		Sequence{'RECEIVE', 'READCTX', 'THEN', 'WRITECTX', 'SEND'}
@@ -2426,7 +2427,111 @@ helper def : MakeCoreTransitions(
 		thisModule.MakeTransition(
 			states->get(first), states->get('INIT'), ports->get('soft_reset'),
 			thisModule.MakeResetFlagReference(reset_flag))
+	)
+	->union(
+		Sequence{'INIT', 'RECEIVE', 'READCTX', 'THEN', 'WRITECTX', 'SEND', 'DONE'}
+		->select(n | not states->get(n).oclIsUndefined())
+		->collect(n |
+			thisModule.MakeTransitionWithOperations(
+				states->get(n), states->get('INIT'), ports->get('hard_reset'),
+				thisModule.MakeTrivialGuard(true),
+				Sequence{
+					thisModule.MakeIfThenExpression(
+						thisModule.MakeDirectDataDeclarationReferenceExpression(simulation_reset),
+						Sequence{
+							thisModule.MakeAssignment(
+								thisModule.MakeDirectDataDeclarationReferenceExpression(ticks),
+								thisModule.MakeDirectIntegerExpression(0)
+							),
+							thisModule.MakeTicksIncrement(resets)
+						}
+					)
+				}
+			)
+		)
 	);
+
+lazy rule MakeIfThenExpression{
+	from
+		cond : bip!ValuedExpression,
+		actions : Sequence(bip!Expression)
+
+	to ite : bip!IfThenElseExpression(
+		condition <- cond,
+		"then" <- actions
+	)
+}
+
+unique lazy rule MakeHardResetPortType{
+	from
+		key : String
+
+	to pt : bip!PortType(
+		name <- 'hard_reset_port_t',
+		native <- false,
+		superTypes <- Sequence{},
+		castableTypes <- Sequence{},
+		dataParameterDeclarations <- Sequence{thisModule.MakeHardResetPortDataParameterDeclaration(key)}
+	)
+
+	do {
+		thisModule.temp <- thisModule.types->get('PortType');
+		if (thisModule.temp.oclIsUndefined()) {
+			thisModule.temp <- Sequence{};
+		}
+		thisModule.temp <- thisModule.temp->append(pt);
+		thisModule.types <- thisModule.types->including('PortType', thisModule.temp);
+		pt;
+	}
+}
+
+unique lazy rule MakeHardResetPortDataParameterDeclaration{
+	from
+		key : String
+
+	to pdpd : bip!PortDataParameterDeclaration(
+		name <- 'v0',
+		dataType <- thisModule.MakeBackendDataType('bool')
+	)
+}
+
+unique lazy rule MakeSimulationResetDataDeclaration{
+	from
+		functiondef : chips!function_definition
+
+	to datadecl : bip!AtomInternalDataDeclaration(
+		dataType <- thisModule.MakeBackendDataType('bool'),
+		name <- 'simulation_reset'
+	)
+}
+
+unique lazy rule MakeHardResetAtomInternalPortDeclaration{
+	from
+		functiondef : chips!function_definition
+
+	to port : bip!AtomInternalPortDeclaration(
+		portType <- thisModule.MakeHardResetPortType('hard_reset'),
+		name <- 'hard_reset',
+		dataParameters <- Sequence{ddrdp}
+	),
+
+	ddrdp : bip!DataDeclarationReferenceDataParameter(
+		dataDeclarationReference <- thisModule.MakeSimulationResetDataDeclaration(functiondef),
+		parameterDeclaration <- thisModule.MakeHardResetPortDataParameterDeclaration('hard_reset'),
+		type <- thisModule.MakeBackendDataType('bool')
+	)
+}
+
+unique lazy rule MakeHardResetAtomExportPortDeclaration{
+	from
+		functiondef : chips!function_definition
+
+	to aepd : bip!AtomExportPortDeclaration(
+		portType <- thisModule.MakeHardResetPortType('hard_reset'),
+		name <- 'hard_reset@0',
+		portDeclarationReferences <- Sequence{thisModule.MakeHardResetAtomInternalPortDeclaration(functiondef)}
+	)
+}
 
 unique lazy rule MakeResetFlagDataDeclaration{
 	from
@@ -2859,6 +2964,7 @@ unique lazy rule MakeCoreAtomType {
 		ticks_aidd : bip!AtomInternalDataDeclaration = thisModule.MakeTicksDataDeclaration(chipsfunction);
 		reset_flag_aidd : bip!AtomInternalDataDeclaration = thisModule.MakeResetFlagDataDeclaration(chipsfunction);
 		resets_aidd : bip!AtomInternalDataDeclaration = thisModule.MakeResetCountDataDeclaration(chipsfunction);
+		simulation_reset_aidd : bip!AtomInternalDataDeclaration = thisModule.MakeSimulationResetDataDeclaration(chipsfunction);
 		max_ticks_prototype : bip!FunctionCallPrototype = thisModule.MakeNativeFunctionCallPrototype('chips_max_ticks', 'int');
 
 		uses_simulation_only_stts : Boolean = chipsfunction.usesSimulationOnlyStatements();
@@ -2929,15 +3035,19 @@ unique lazy rule MakeCoreAtomType {
 
 		soft_reset_aipd : bip!AtomInternalPortDeclaration =
 			thisModule.MakeSoftResetAtomInternalPortDeclaration(chipsfunction);
+		hard_reset_aipd : bip!AtomInternalPortDeclaration =
+			thisModule.MakeHardResetAtomInternalPortDeclaration(chipsfunction);
+		hard_reset_aepd : bip!AtomExportPortDeclaration =
+			thisModule.MakeHardResetAtomExportPortDeclaration(chipsfunction);
 
 		ports_map : Map(String, bip!AtomInternalPortDeclaration) =
-			Map{('starts', starts_aipd), ('then', then_aipd), ('soft_reset', soft_reset_aipd)}
+			Map{('starts', starts_aipd), ('then', then_aipd), ('soft_reset', soft_reset_aipd), ('hard_reset', hard_reset_aipd)}
 			->union(if has_inputs then Map{('recv', input_aipd)} else Map{} endif)
 			->union(if has_outputs then Map{('send', output_aipd)} else Map{} endif)
 			->union(if has_ctx then Map{('readctx', readctx_aipd), ('writectx', writectx_aipd)} else Map{} endif);
 
 		all_aipdecl : Sequence(bip!AtomInternalPortDeclaration) =
-			Sequence{'starts', 'then', 'send', 'recv', 'readctx', 'writectx', 'soft_reset'}
+			Sequence{'starts', 'then', 'send', 'recv', 'readctx', 'writectx', 'soft_reset', 'hard_reset'}
 			->select(n | not ports_map->get(n).oclIsUndefined())
 			->collect(n | ports_map->get(n));
 
@@ -2980,14 +3090,14 @@ unique lazy rule MakeCoreAtomType {
         native <- false,
         superTypes <- Sequence{},
         castableTypes <- Sequence{},
-        exportedPortDeclarations <- io_to_export->union(ctx_to_export),
-        exportPortDeclarations <- io_to_export->union(ctx_to_export),
+        exportedPortDeclarations <- io_to_export->union(ctx_to_export)->append(hard_reset_aepd),
+        exportPortDeclarations <- io_to_export->union(ctx_to_export)->append(hard_reset_aepd),
 		dataParameterDeclarations <- Sequence{starts}
 			->union(if uses_simulation_only_stts then Sequence{thisModule.MakeProbeInstanceParameterDeclaration(chipsfunction)} else Sequence{} endif),
         internalPortDeclarations <- all_aipdecl,
         externalPortDeclarations <- Sequence{},
         behavior <- pn,
-        internalDataDeclarations <- aidd_input->union(aidd_incoming)->union(aidd_ctx)->union(aidd_inner)->union(aidd_output)->append(ticks_aidd)->append(reset_flag_aidd)->append(resets_aidd)
+        internalDataDeclarations <- aidd_input->union(aidd_incoming)->union(aidd_ctx)->union(aidd_inner)->union(aidd_output)->append(ticks_aidd)->append(reset_flag_aidd)->append(resets_aidd)->append(simulation_reset_aidd)
     ),
 
 	pn : bip!PetriNet(
@@ -3026,6 +3136,7 @@ unique lazy rule MakeCoreAtomType {
 			receive_actions,
 			reset_flag_aidd,
 			resets_aidd,
+			simulation_reset_aidd,
 			Sequence{
 				thisModule.MakeStartsActions(
 					chipsfunction, ticks_aidd, reset_flag_aidd, aidd_input_data,
