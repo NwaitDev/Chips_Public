@@ -2301,10 +2301,6 @@ helper def : MakeStartsActions(
 		thisModule.MakeAssignment(
 			thisModule.MakeDirectDataDeclarationReferenceExpression(reset_flag),
 			thisModule.MakeDirectBooleanExpression(false)
-		),
-		thisModule.MakeAssignment(
-			thisModule.MakeDirectDataDeclarationReferenceExpression(ticks),
-			thisModule.MakeDirectIntegerExpression(0)
 		)
 	}
 	->union(
@@ -2365,6 +2361,7 @@ helper def : MakeCoreTransitions(
 		Map{('RECEIVE', 'recv'), ('READCTX', 'readctx'), ('THEN', 'then'), ('WRITECTX', 'writectx'), ('SEND', 'send')} in
 	let start_target : String =
 		if states->get('READCTX').oclIsUndefined() then 'THEN' else 'READCTX' endif in
+	let first : String = chain->first() in
 	let last : String = chain->last() in
 	let init_transitions : Sequence(bip!Transition) =
 		if states->get('RECEIVE').oclIsUndefined() then
@@ -2392,13 +2389,17 @@ helper def : MakeCoreTransitions(
 			let src : String = chain->get(i) in
 			let dst : String = if i = chain->size() - 1 then chain->first() else chain->get(i + 1) endif in
 			let guard : bip!ValuedExpression =
-				if src = last then
+				if src = last and src = first then
 					thisModule.MakeAndExpression(
 						thisModule.MakeTicksComparison(ticks, false),
 						thisModule.MakeNotResetFlag(reset_flag))
+				else if src = last then
+					thisModule.MakeTicksComparison(ticks, false)
+				else if src = first then
+					thisModule.MakeNotResetFlag(reset_flag)
 				else
 					thisModule.MakeTrivialGuard(true)
-				endif in
+				endif endif endif in
 			if src = 'THEN' then
 				thisModule.MakeTransitionWithOperations(
 					states->get(src), states->get(dst), ports->get('then'),
@@ -2421,31 +2422,10 @@ helper def : MakeCoreTransitions(
 			states->get(last), states->get('DONE'), ports->get(leaving_port->get(last)),
 			thisModule.MakeTicksComparison(ticks, true))
 	)
-	->union(
-		if last = 'THEN' then
-			Sequence{
-				thisModule.MakeTransitionWithOperations(
-					states->get(last), states->get('INIT'), ports->get('reset'),
-					thisModule.MakeResetFlagReference(reset_flag),
-					Sequence{thisModule.MakeTicksIncrement(resets)})
-			}
-		else
-			Sequence{
-				thisModule.MakeTransition(
-					states->get(last), states->get('RESETTING'), ports->get(leaving_port->get(last)),
-					thisModule.MakeResetFlagReference(reset_flag)),
-				thisModule.MakeTransitionWithOperations(
-					states->get('RESETTING'), states->get('INIT'), ports->get('reset'),
-					thisModule.MakeResetFlagReference(reset_flag),
-					Sequence{thisModule.MakeTicksIncrement(resets)})
-			}
-		endif
-	)
 	->append(
-		thisModule.MakeTransitionWithOperations(
-			states->get('DONE'), states->get('INIT'), ports->get('reset'),
-			thisModule.MakeResetFlagReference(reset_flag),
-			Sequence{thisModule.MakeTicksIncrement(resets)})
+		thisModule.MakeTransition(
+			states->get(first), states->get('INIT'), ports->get('soft_reset'),
+			thisModule.MakeResetFlagReference(reset_flag))
 	);
 
 unique lazy rule MakeResetFlagDataDeclaration{
@@ -2455,6 +2435,17 @@ unique lazy rule MakeResetFlagDataDeclaration{
 	to datadecl : bip!AtomInternalDataDeclaration(
 		dataType <- thisModule.MakeBackendDataType('bool'),
 		name <- 'reset_flag'
+	)
+}
+
+unique lazy rule MakeSoftResetAtomInternalPortDeclaration{
+	from
+		functiondef : chips!function_definition
+
+	to port : bip!AtomInternalPortDeclaration(
+		portType <- thisModule.getPortType(Sequence{}),
+		name <- 'soft_reset',
+		dataParameters <- Sequence{}
 	)
 }
 
@@ -2792,11 +2783,10 @@ unique lazy rule MakeCoreAtomType {
 			}
 			->union(if has_inputs then Map{('RECEIVE', thisModule.MakeState('RECEIVE'))} else Map{} endif)
 			->union(if has_outputs then Map{('SEND', thisModule.MakeState('SEND'))} else Map{} endif)
-			->union(if has_ctx then Map{('READCTX', thisModule.MakeState('READCTX')), ('WRITECTX', thisModule.MakeState('WRITECTX'))} else Map{} endif)
-			->union(if has_outputs or has_ctx then Map{('RESETTING', thisModule.MakeState('RESETTING'))} else Map{} endif);
+			->union(if has_ctx then Map{('READCTX', thisModule.MakeState('READCTX')), ('WRITECTX', thisModule.MakeState('WRITECTX'))} else Map{} endif);
 
 		all_states : Sequence(bip!State) =
-			Sequence{'INIT', 'RECEIVE', 'THEN', 'SEND', 'READCTX', 'WRITECTX', 'RESETTING', 'DONE'}
+			Sequence{'INIT', 'RECEIVE', 'THEN', 'SEND', 'READCTX', 'WRITECTX', 'DONE'}
 			->select(n | not states_map->get(n).oclIsUndefined())
 			->collect(n | states_map->get(n));
 
@@ -2937,19 +2927,17 @@ unique lazy rule MakeCoreAtomType {
 				OclUndefined
 			endif;
 
-		reset_aipd : bip!AtomInternalPortDeclaration =
-			thisModule.MakeResetAtomInternalPortDeclaration('core_'+chipsfunction.name);
-		reset_aepd : bip!AtomExportPortDeclaration =
-			thisModule.MakeResetAtomExportPortDeclaration(reset_aipd);
+		soft_reset_aipd : bip!AtomInternalPortDeclaration =
+			thisModule.MakeSoftResetAtomInternalPortDeclaration(chipsfunction);
 
 		ports_map : Map(String, bip!AtomInternalPortDeclaration) =
-			Map{('starts', starts_aipd), ('then', then_aipd), ('reset', reset_aipd)}
+			Map{('starts', starts_aipd), ('then', then_aipd), ('soft_reset', soft_reset_aipd)}
 			->union(if has_inputs then Map{('recv', input_aipd)} else Map{} endif)
 			->union(if has_outputs then Map{('send', output_aipd)} else Map{} endif)
 			->union(if has_ctx then Map{('readctx', readctx_aipd), ('writectx', writectx_aipd)} else Map{} endif);
 
 		all_aipdecl : Sequence(bip!AtomInternalPortDeclaration) =
-			Sequence{'starts', 'then', 'send', 'recv', 'readctx', 'writectx', 'reset'}
+			Sequence{'starts', 'then', 'send', 'recv', 'readctx', 'writectx', 'soft_reset'}
 			->select(n | not ports_map->get(n).oclIsUndefined())
 			->collect(n | ports_map->get(n));
 
@@ -2992,8 +2980,8 @@ unique lazy rule MakeCoreAtomType {
         native <- false,
         superTypes <- Sequence{},
         castableTypes <- Sequence{},
-        exportedPortDeclarations <- io_to_export->union(ctx_to_export)->append(reset_aepd),
-        exportPortDeclarations <- io_to_export->union(ctx_to_export)->append(reset_aepd),
+        exportedPortDeclarations <- io_to_export->union(ctx_to_export),
+        exportPortDeclarations <- io_to_export->union(ctx_to_export),
 		dataParameterDeclarations <- Sequence{starts}
 			->union(if uses_simulation_only_stts then Sequence{thisModule.MakeProbeInstanceParameterDeclaration(chipsfunction)} else Sequence{} endif),
         internalPortDeclarations <- all_aipdecl,
@@ -5238,39 +5226,9 @@ unique lazy rule MakeFunctionalBlockCompoundType {
 				OclUndefined
 			endif;
 
-		reset_ports : Sequence(bip!SubPortDeclarationReference) =
-			(if has_inputs then
-				Sequence{
-					thisModule.MakeComponentSubPortDeclarationReference(
-						thisModule.dictionary->get('InputBufferTypes')->get(all_input_ordered_types)->get('ereset'),
-						input_buffer_declaration
-					)
-				}
-			else Sequence{} endif)
-			->append(
-				thisModule.MakeComponentSubPortDeclarationReference(
-					thisModule.MakeResetAtomExportPortDeclaration(
-						thisModule.MakeResetAtomInternalPortDeclaration('core_'+chipsfunction.name)
-					),
-					core_component_declaration
-				)
-			)
-			->union(if has_outputs then
-				Sequence{
-					thisModule.MakeComponentSubPortDeclarationReference(
-						thisModule.dictionary->get('OutputBufferTypes')->get(all_output_ordered_types)->get('ereset'),
-						output_buffer_declaration
-					)
-				}
-			else Sequence{} endif);
-
-		connector_reset : bip!ConnectorDeclaration =
-			thisModule.MakeResetConnectorDeclaration('reset', reset_ports, false);
-
 		connectors_sequence : Sequence(bip!ConnectorDeclaration) =
 			(if has_inputs then Sequence{connector_input_buffer_to_core} else Sequence{} endif)
-			->union(if has_outputs then Sequence{connector_core_to_output_buffer} else Sequence{} endif)
-			->append(connector_reset);
+			->union(if has_outputs then Sequence{connector_core_to_output_buffer} else Sequence{} endif);
 		
 		exported_inputs : Map(String,bip!CompoundExportPortDeclaration) = 
 			all_indexed_inputs->iterate(
