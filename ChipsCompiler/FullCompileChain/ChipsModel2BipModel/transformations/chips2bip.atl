@@ -10152,7 +10152,7 @@ helper context chips!channel_plugging def :
 				let from_chan_type : String = self.feeder.feeding_channel.type_identifier in
 				let from_type : String = self.feeder.node.variable.declaration."def".name in
 				let to_ob_name : String = self.eater.node.variable.name in
-				let to_ob_index : Integer = self.eater.node.index.evaluate(memory)->linearize(memory.nodes->get(from_ob_name).dimensions) in
+				let to_ob_index : Integer = self.eater.node.index.evaluate(memory)->linearize(memory.nodes->get(to_ob_name).dimensions) in
 				let to_chan : String = self.eater.eating_channel.name in
 				let to_chan_type : String = self.eater.eating_channel.type_identifier in
 				let to_type : String = self.eater.node.variable.declaration."def".name in
