@@ -364,7 +364,7 @@ lazy rule MakeCppFunctionCall {
 			endif;
 		error : String = 
 			if proto.oclIsUndefined() 
-			then 'ATL transformation error'.debug('Couldn\'t instantiate prototype of function call '+functionName)
+			then 'ATL transformation Error'.debug('Couldn\'t instantiate prototype of function call '+functionName)
 			else 'no error'
 			endif;
 	}
@@ -385,7 +385,7 @@ lazy rule MakeContextualInitializerCppFunctionCall {
 		proto : OclAny = thisModule.MakeInitCtxFunctionPrototype(type);
 		error : String = 
 			if proto.oclIsUndefined() 
-			then 'ATL transformation error'.debug('Couldn\'t instantiate prototype of function call '+fname)
+			then 'ATL transformation Error'.debug('Couldn\'t instantiate prototype of function call '+fname)
 			else 'no error'
 			endif;
 	}
@@ -620,7 +620,7 @@ lazy rule MakeAbsentChips{
 		);
 		error : String = 
 			if proto.oclIsUndefined() 
-			then 'ATL transformation error'.debug('Couldn\'t instantiate prototype of function call create_absent_chips_'+type)
+			then 'ATL transformation Error'.debug('Couldn\'t instantiate prototype of function call create_absent_chips_'+type)
 			else 'no error'
 			endif;
 	}
@@ -990,7 +990,7 @@ lazy rule MakeTypeConverterNativeToChips{
 		);
 		error : String = 
 			if proto.oclIsUndefined() 
-			then 'ATL transformation error'.debug('Couldn\'t instantiate prototype of function call create_chips_'+type)
+			then 'ATL transformation Error'.debug('Couldn\'t instantiate prototype of function call create_chips_'+type)
 			else 'no error'
 			endif;
 	}
@@ -1342,7 +1342,7 @@ helper context Sequence(chips!collective_statement) def : extract_input_type(ext
 		) in
 	if accccc.error
 	then 
-		let err : String = 'ATL transformation error'.debug('Multiple types for the input parameter of collective functions are forbidden\nConfusions between '+accccc.possible_type) in
+		let err : String = 'ATL transformation Error'.debug('Multiple types for the input parameter of collective functions are forbidden\nConfusions between '+accccc.possible_type) in
 		OclUndefined
 	else
 		accccc.possible_type
@@ -6624,7 +6624,7 @@ helper context TupleType (
 					acc
 				else 
 					Tuple{
-						list = acc.list->append(self.instance), -- .debug('item added to the list because it is a placeholder'),
+						list = acc.list->append(self.instance),
 						visited = acc.visited->including(current)
 					}
 				endif |
@@ -7033,7 +7033,7 @@ rule Program2BipPackage {
 				)
 			) = Tuple{pc=0, mem=Tuple{fblocks=Map{}, dataflows=Map{}, links=Set{},  nodes=Map{}, connections=Sequence{}, ccasts_map=Map{}, variables=Sequence{}}} |
 			stt.evaluate(pc_and_mem.pc, pc_and_mem.mem)
-		);--.debug('\n----------------------memory state------------------------\n')
+		);
 		
 		io_check : Boolean = thisModule.stopOnErrors(thisModule.ioErrors(memory.mem, all_chips_collective_defs));
 
@@ -7050,7 +7050,6 @@ rule Program2BipPackage {
 			->select(fbkey | not memory.mem.fblocks->get(fbkey).ftype.oclIsUndefined())
 			->collect( fbkey | Tuple{fbkey = fbkey, ctxs= memory.mem.fblocks->get(fbkey).ftype->all_contextuals() } )
 			->select(fb | not fb.ctxs->isEmpty())
-			->debug('fblocks with ctx')
 			->iterate(
 				fb ; connectorlist1 : Sequence(bip!ConnectorDeclaration) = Sequence{} |
 				connectorlist1->union(
@@ -7176,7 +7175,7 @@ rule Program2BipPackage {
 						)
 					)
 				)
-			)->flatten()->debug('ctx_connectors');
+			)->flatten();
 		
 
 		---------------------------------------------------------------------------------
@@ -7612,7 +7611,7 @@ helper context TupleType(
 	if entry.oclIsUndefined() then
 		Sequence{}
 	else
-		let node : OclAny = entry.debug().instances.debug()->get(self.linearIndexOf(nodename, index)) in
+		let node : OclAny = entry.instances->get(self.linearIndexOf(nodename, index)) in
 		node->getKeys()->collect(k | Tuple{name = k, comp = node->get(k).instances})->asSequence()
 	endif;
 
@@ -10065,7 +10064,7 @@ helper context chips!link def :
 				(e.src_index = reference.src_index)) and
 				((e.trg = reference.trg) and
 				(e.trg_index = reference.trg_index))) then 
-				let a : OclAny = reference.debug('Cannot link the same components twice') in
+				let a : OclAny = 'ATL transformation Error'.debug('Cannot link the same components twice: ' + reference.src + ' to ' + reference.trg) in
 				memory.links
 			else
 				memory.links->including(
@@ -10279,8 +10278,8 @@ helper context chips!"chips::statements::system::foreach" def : evaluate(
 		let m1_prime : OclAny = self.statements->iterate( 
 			stt ; 
 			m2: OclAny = m1 |
-			let mecheck : OclAny = m2 in --.debug('foreach ' + self.iterator.variable.name + ' m2') in
-			let stcheck : OclAny = stt in --.debug('next statement') in
+			let mecheck : OclAny = m2 in
+			let stcheck : OclAny = stt in
 			let actually_used_memory : OclAny = Tuple{
 				fblocks = m2.mem.fblocks,
 				dataflows = m2.mem.dataflows,
@@ -10628,7 +10627,7 @@ helper context TupleType(
 				index = linkable_index
 			}
 		else
-			let a : String = 'ATL transformation error'->debug(node.type + ' is found but ' + object_type + ' is required') in
+			let a : String = 'ATL transformation Error'.debug(node.type + ' is found but ' + object_type + ' is required') in
 			OclUndefined
 		endif
 	else
@@ -10641,7 +10640,7 @@ helper context TupleType(
 			endif = linkable_index)
 		) in
 		if link->oclIsUndefined() then
-			let error : String = 'ATL Transformation error'.debug('Cannot find a linked element of the right object type') in
+			let error : String = 'ATL transformation Error'.debug('Cannot find a linked element of the right object type') in
 			-- let debugger : OclAny = self.links in 
 			OclUndefined
 		else
@@ -10685,16 +10684,16 @@ helper def : includingPartialConnectorForPhysical(
 		TupleType(collective_cast:String, root_function:String,root_index:Sequence(Integer),root_parameter:String), 
 		Sequence(TupleType(obj:String, obj_index:Integer, leaf_fct:String, leaf_index:Integer, leaf_param : String, leaf_fct_type : String))
 	) = 
-	let collective_cast : String = stt.feeder.collective_function.name --.debug('collective function used')
+	let collective_cast : String = stt.feeder.collective_function.name
 	in
 	let current_list_of_spread_definitions : Sequence(String) = thisModule.dictionary->get('SpreadConnectorType')->getKeys()->asSequence() in 
 	let isspread : Boolean = (not current_list_of_spread_definitions->select( elem | elem = collective_cast)->isEmpty()) in
-	let root_function : String = if isspread --.debug('is a spread function')
+	let root_function : String = if isspread
 	then
 		stt.feeder.physical_feeder_expression.variable_expression.variable.name
 	else 
 		stt.eater.variable_expression.variable.name
-	endif --.debug('root function used')
+	endif
 	in
 	let root_index_prime : Sequence(Integer) = if isspread then
 		stt.feeder.physical_feeder_expression.variable_expression.index->evaluate(memory)
@@ -10706,13 +10705,13 @@ helper def : includingPartialConnectorForPhysical(
 		1
 	else
 		root_index_prime->linearize(memory.fblocks->get(root_function).dimensions)
-	endif --.debug('root index used') 
+	endif
 	in
 	let root_parameter : String = if isspread then
 		stt.feeder.physical_feeder_expression.output
 	else 
 		stt.eater.parameter
-	endif --.debug('root parameter used')
+	endif
 	in
 	let leaf_fct : String = if not isspread then
 		stt.feeder.physical_feeder_expression.variable_expression.variable.name
@@ -10736,15 +10735,15 @@ helper def : includingPartialConnectorForPhysical(
 		0
 	else
 		leaf_index_prime->linearize(memory.fblocks->get(leaf_fct).dimensions)
-	endif --.debug('leaf index used')
+	endif
 	in
 	let leaf_param : String = if not isspread then
 		stt.feeder.physical_feeder_expression.output
 	else 
 		stt.eater.parameter
-	endif --.debug('leaf parameter used')
+	endif
 	in
-	let required_object_type : String = stt.feeder.collective_function.support_object.name --.debug('required support object used') 
+	let required_object_type : String = stt.feeder.collective_function.support_object.name
 	in
 	let key : TupleType(
 		collective_cast:String,
@@ -10829,7 +10828,7 @@ helper def : includingPartialConnectorForLogical(
 		TupleType(collective_cast:String, root_function:String,root_index:Sequence(Integer),root_parameter:String), 
 		Sequence(TupleType(obj:String, obj_index:Integer, leaf_fct:String, leaf_index:Integer, leaf_param : String, leaf_fct_type : String))
 	) = 
-	let collective_cast : String = stt.feeder.collective_function.name --.debug('collective function used')
+	let collective_cast : String = stt.feeder.collective_function.name
 	in
 	let current_list_of_spread_definitions : Sequence(String) = 
 		if not thisModule.dictionary->get('SpreadConnectorType').oclIsUndefined() then
@@ -10839,12 +10838,12 @@ helper def : includingPartialConnectorForLogical(
 		endif
 	in 
 	let isspread : Boolean = (not current_list_of_spread_definitions->select( elem | elem = collective_cast)->isEmpty()) in
-	let root_function : String = if isspread --.debug('is a spread function')
+	let root_function : String = if isspread
 	then
 		stt.feeder.logical_feeder_expression.variable_expression.variable.name
 	else 
 		stt.eater.variable_expression.variable.name
-	endif --.debug('root function used')
+	endif
 	in
 	let root_index_prime : Sequence(Integer) = if isspread then
 		stt.feeder.logical_feeder_expression.variable_expression.index->evaluate(memory)
@@ -10856,19 +10855,19 @@ helper def : includingPartialConnectorForLogical(
 		1
 	else
 		root_index_prime->linearize(memory.fblocks->get(root_function).dimensions)
-	endif --.debug('root index used') 
+	endif
 	in
 	let root_parameter : String = if isspread then
 		stt.feeder.logical_feeder_expression.output
 	else 
 		stt.eater.parameter
-	endif --.debug('root parameter used')
+	endif
 	in
 	let leaf_fct : String = if not isspread then
 		stt.feeder.logical_feeder_expression.variable_expression.variable.name
 	else 
 		stt.eater.variable_expression.variable.name
-	endif --.debug('leaf function used') 
+	endif
 	in
 	let leaf_fct_type : String = if not isspread then
 		stt.feeder.logical_feeder_expression.variable_expression.variable.declaration."def".name
@@ -10886,15 +10885,15 @@ helper def : includingPartialConnectorForLogical(
 		0
 	else
 		leaf_index_prime->linearize(memory.fblocks->get(leaf_fct).dimensions)
-	endif --.debug('leaf index used')
+	endif
 	in
 	let leaf_param : String = if not isspread then
 		stt.feeder.logical_feeder_expression.output
 	else 
 		stt.eater.parameter
-	endif --.debug('leaf parameter used')
+	endif
 	in
-	let required_object_type : String = stt.feeder.collective_function.support_object.name --.debug('required support object used') 
+	let required_object_type : String = stt.feeder.collective_function.support_object.name
 	in
 	let key : TupleType(
 		collective_cast:String,
@@ -11077,10 +11076,10 @@ helper context chips!"chips::statements::system::feeding_physical_int" def :
 						)
 					)
 				else
-					if self.feeder.oclIsTypeOf(chips!"chips::systemspecific::expressions::feeder::logical_collective_cast") then
+					if self.feeder.oclIsTypeOf(chips!"chips::systemspecific::expressions::feeder::physical_collective_cast") then
 						memory.dataflows
 					else 
-						let a : OclAny = 'ATL transformation Error'.debug('Somthing went wrong in helper chips::statements::system::feeding_logical_bool.evaluate') -- How is it even possible?
+						let a : OclAny = 'ATL transformation Error'.debug('unsupported feeder type in helper chips::statements::system::feeding_physical_int.evaluate')
 						in
 						memory.dataflows
 					endif 
@@ -11243,10 +11242,10 @@ helper context chips!"chips::statements::system::feeding_physical_float" def :
 						)
 					)
 				else
-					if self.feeder.oclIsTypeOf(chips!"chips::systemspecific::expressions::feeder::logical_collective_cast") then
+					if self.feeder.oclIsTypeOf(chips!"chips::systemspecific::expressions::feeder::physical_collective_cast") then
 						memory.dataflows
 					else 
-						let a : OclAny = 'ATL transformation Error'.debug('Somthing went wrong in helper chips::statements::system::feeding_logical_bool.evaluate') -- How is it even possible?
+						let a : OclAny = 'ATL transformation Error'.debug('unsupported feeder type in helper chips::statements::system::feeding_physical_float.evaluate')
 						in
 						memory.dataflows
 					endif 
@@ -11409,10 +11408,10 @@ helper context chips!"chips::statements::system::feeding_physical_bool" def :
 						)
 					)
 				else
-					if self.feeder.oclIsTypeOf(chips!"chips::systemspecific::expressions::feeder::logical_collective_cast") then
+					if self.feeder.oclIsTypeOf(chips!"chips::systemspecific::expressions::feeder::physical_collective_cast") then
 						memory.dataflows
 					else 
-						let a : OclAny = 'ATL transformation Error'.debug('Somthing went wrong in helper chips::statements::system::feeding_logical_bool.evaluate') -- How is it even possible?
+						let a : OclAny = 'ATL transformation Error'.debug('unsupported feeder type in helper chips::statements::system::feeding_physical_bool.evaluate')
 						in
 						memory.dataflows
 					endif 
@@ -11507,7 +11506,7 @@ helper context chips!"chips::statements::system::feeding_logical_int" def :
 	Tuple{
 		pc = pc+1,
 		mem = if expression.dims->get(0) <> 1 then 
-			let error : OclAny = expression.debug('Can\'t convert multi-valued expression into a constant logical input') in
+			let error : OclAny = 'ATL transformation Error'.debug('Can\'t convert multi-valued expression into a constant logical input') in
 			memory
 		else
 			let name : String = 'direct_expression'+currentid.toString() in
@@ -11691,7 +11690,7 @@ helper context chips!"chips::statements::system::feeding_logical_float" def :
 	Tuple{	
 		pc = pc+1,
 		mem = if expression.dims->get(0) <> 1 then 
-			let error : OclAny = expression.debug('Can\'t convert multi-valued expression into a constant logical input') in
+			let error : OclAny = 'ATL transformation Error'.debug('Can\'t convert multi-valued expression into a constant logical input') in
 			memory
 		else
 			let name : String = 'direct_expression'+currentid.toString() in
@@ -11875,7 +11874,7 @@ helper context chips!"chips::statements::system::feeding_logical_bool" def :
 	Tuple{
 		pc = pc +1,	
 		mem = if expression.dims->get(0) <> 1 then 
-			let error : OclAny = expression.debug('Can\'t convert multi-valued expression into a constant logical input') in
+			let error : OclAny = 'ATL transformation Error'.debug('Can\'t convert multi-valued expression into a constant logical input') in
 			memory
 		else
 			let name : String = 'direct_expression'+currentid->toString() in
@@ -12128,7 +12127,7 @@ helper context chips!"chips::statements::system::feeding_logical_int" def :
 					if self.feeder.oclIsTypeOf(chips!"chips::systemspecific::expressions::feeder::logical_collective_cast") then
 						memory.dataflows
 					else 
-						let a : OclAny = 'ATL transformation Error'.debug('Somthing went wrong in helper chips::statements::system::feeding_logical_int.evaluate') -- How is it even possible?
+						let a : OclAny = 'ATL transformation Error'.debug('unsupported feeder type in helper chips::statements::system::feeding_logical_int.evaluate')
 						in
 						memory.dataflows
 					endif 
@@ -12284,7 +12283,7 @@ helper context chips!"chips::statements::system::feeding_logical_float" def :
 					if self.feeder.oclIsTypeOf(chips!"chips::systemspecific::expressions::feeder::logical_collective_cast") then
 						memory.dataflows
 					else 
-						let a : OclAny = 'ATL transformation Error'.debug('Somthing went wrong in helper chips::statements::system::feeding_logical_float.evaluate') -- How is it even possible?
+						let a : OclAny = 'ATL transformation Error'.debug('unsupported feeder type in helper chips::statements::system::feeding_logical_float.evaluate')
 						in
 						memory.dataflows
 					endif 
@@ -12440,7 +12439,7 @@ helper context chips!"chips::statements::system::feeding_logical_bool" def :
 					if self.feeder.oclIsTypeOf(chips!"chips::systemspecific::expressions::feeder::logical_collective_cast") then
 						memory.dataflows
 					else 
-						let a : OclAny = 'ATL transformation Error'.debug('Somthing went wrong in helper chips::statements::system::feeding_logical_bool.evaluate') -- How is it even possible?
+						let a : OclAny = 'ATL transformation Error'.debug('unsupported feeder type in helper chips::statements::system::feeding_logical_bool.evaluate')
 						in
 						memory.dataflows
 					endif 
