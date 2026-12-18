@@ -1796,6 +1796,100 @@ helper def : stopOnErrors(errors : Sequence(String)) : Boolean =
 		endif
 	endif;
 
+helper def : successorKeys(edges : Sequence(OclAny), sources : Set(String)) : Set(String) =
+	edges->select(e | sources->includes(e.src))->collect(e | e.trg)->asSet();
+
+helper def : reachableKeys(edges : Sequence(OclAny), frontier : Set(String), seen : Set(String)) : Set(String) =
+	let newKeys : Set(String) = frontier->reject(k | seen->includes(k)) in
+	if newKeys->isEmpty() then
+		seen
+	else
+		thisModule.reachableKeys(edges, thisModule.successorKeys(edges, newKeys), seen->union(newKeys))
+	endif;
+
+helper def : cycleErrors(memory : OclAny, defs : Sequence(OclAny)) : Sequence(String) =
+	let blocks : Sequence(OclAny) =
+		memory.fblocks->getKeys()->asSequence()
+		->select(k |
+			let ft : OclAny = memory.fblocks->get(k).ftype in
+			if ft.oclIsUndefined() then false else not ft.allParametersHaveDefaults endif
+		)
+		->sortedBy(k | k)
+		->collect(k |
+			let fb : OclAny = memory.fblocks->get(k) in
+			thisModule.range(Sequence{fb.instances->size()})->collect(i |
+				Tuple{
+					key = k + '#' + i.toString(),
+					label = thisModule.instanceLabel(k.unprotected(), i, fb.dimensions),
+					defname = fb.ftype.name.unprotected()
+				}
+			)
+		)->flatten() in
+	let keys : Set(String) = blocks->collect(b | b.key)->asSet() in
+	let flowEdges : Sequence(OclAny) =
+		memory.dataflows->getKeys()->asSequence()->collect(f |
+			Tuple{src = f.fcomp + '#' + f.findex.toString(), trg = f.tcomp + '#' + f.tindex.toString()}
+		) in
+	let castEdges : Sequence(OclAny) =
+		memory.ccasts_map->getKeys()->asSequence()->collect(key |
+			let isSpread : Boolean = defs->any(d | d.name = key.collective_cast).collective_function_type = #spread in
+			let root : String = key.root_function + '#' + thisModule.ccastRootIndex(memory, key).toString() in
+			memory.ccasts_map->get(key)->collect(leaf |
+				let leafKey : String = leaf.leaf_fct + '#' + leaf.leaf_index.toString() in
+				if isSpread then Tuple{src = root, trg = leafKey} else Tuple{src = leafKey, trg = root} endif
+			)
+		)->flatten() in
+	let edges : Sequence(OclAny) =
+		flowEdges->union(castEdges)->select(e | keys->includes(e.src) and keys->includes(e.trg)) in
+	let cyclic : Sequence(OclAny) =
+		blocks->collect(b |
+			Tuple{
+				block = b,
+				reach = thisModule.reachableKeys(edges, thisModule.successorKeys(edges, Set{b.key}), Set{})
+			}
+		)->select(r | r.reach->includes(r.block.key)) in
+	cyclic
+		->collect(r |
+			Tuple{
+				owner = r.block.key,
+				group = cyclic->select(o | r.reach->includes(o.block.key) and o.reach->includes(r.block.key))->collect(o | o.block)
+			}
+		)
+		->select(g | g.owner = g.group->collect(b | b.key)->sortedBy(k | k)->first())
+		->collect(g |
+			let defnames : Sequence(String) = g.group->collect(b | b.defname)->asSet()->asSequence()->sortedBy(n | n) in
+			let breakers : Sequence(String) =
+				defnames->select(n |
+					let rest : Set(String) = g.group->reject(b | b.defname = n)->collect(b | b.key)->asSet() in
+					not thisModule.hasCycle(edges->select(e | rest->includes(e.src) and rest->includes(e.trg)), rest)
+				) in
+			'blocks ' + g.group->collect(b | b.label)->iterate(l ; acc : String = '' | if acc = '' then l else acc + ', ' + l endif) +
+			' depend on each other and none of them starts without inputs, so they never run: ' +
+			if breakers->isEmpty() then
+				'give a default value to every parameter of enough of the definitions ' +
+				defnames->iterate(n ; acc : String = '' | if acc = '' then n else acc + ', ' + n endif) +
+				' for every loop to contain a block that starts'
+			else
+				'give a default value to every parameter of ' +
+				breakers->iterate(n ; acc : String = '' | if acc = '' then n else acc + ' or ' + n endif)
+			endif
+		);
+
+helper def : hasCycle(edges : Sequence(OclAny), keys : Set(String)) : Boolean =
+	keys->exists(k | thisModule.reachableKeys(edges, thisModule.successorKeys(edges, Set{k}), Set{})->includes(k));
+
+helper def : stopOnCycleErrors(errors : Sequence(String)) : Boolean =
+	if errors->isEmpty() then
+		true
+	else
+		let printed : Sequence(OclAny) = errors->collect(e | 'ATL transformation Error'.debug(e)) in
+		if printed->size() > 0 then
+			OclUndefined.transformation_stopped_because_of_dependency_cycles()
+		else
+			true
+		endif
+	endif;
+
 helper def : resolveCcastLeaves(memory : OclAny, defs : Sequence(OclAny)) : OclAny =
 	memory.ccasts_map->getKeys()->iterate(
 		key ; acc : Map(OclAny, OclAny) = Map{} |
@@ -7037,6 +7131,8 @@ rule Program2BipPackage {
 		
 		io_check : Boolean = thisModule.stopOnErrors(thisModule.ioErrors(memory.mem, all_chips_collective_defs));
 
+		cycle_check : Boolean = thisModule.stopOnCycleErrors(thisModule.cycleErrors(memory.mem, all_chips_collective_defs));
+
 		all_contextuals -- We need to do this to force the evaluation of lazy stuffs that are used all arround ATL
 		 : OclAny = memory.mem.nodes->getValues()->collect(t | t.instances->collect(seqelem | seqelem->getValues()->collect(tseqelemt | tseqelemt.instances)))->flatten()->asSequence()->toArray();
 		
@@ -7291,7 +7387,7 @@ rule Program2BipPackage {
 			connectors: Sequence(bip!ConnectorDeclaration)
 		) =
 		Tuple{
-			components = (if io_check then memory.mem.fblocks->getKeys() else Set{} endif)->iterate(
+			components = (if io_check and cycle_check then memory.mem.fblocks->getKeys() else Set{} endif)->iterate(
 				fbname ; seq :Sequence(bip!ComponentDeclaration) = Sequence{} |
 				seq->union(memory.mem.fblocks->get(fbname).instances)
 			)->union(

@@ -58,6 +58,7 @@ The logs of every stage are written in the output folder (`CHIPS_GENERATED` by d
 | `in a spread, 'input' can only be used in the initial values of the accumulator` | `input` in the body or the outputs of a `spread`. | Copy it into an accumulator variable: `spread (int d = input) ...`, then use `d`. |
 | `this statement is not allowed in the system section` | `ctx.x = ...`, `probe` or `fromfile` in the system section (`reset()` gets its own message above). | — |
 | `unsupported statement in definition '<D>'` / `unsupported statement in collective definition '<D>'` | A statement the C++ generator does not translate yet. | Report it to the Chips developers. |
+| `blocks <b1>, <b2>, ... depend on each other and none of them starts without inputs, so they never run: ...` | A loop of dataflows or collective operations in which every block waits for its inputs: a block only runs its first `then` section without inputs if every parameter has a default value (see [Functions](functions.md)). | Give a default value to every parameter of one of the definitions named in the message. |
 
 Messages from the transformation to BIP that do not stop compilation but usually mean the model is wrong: `a dimension of <x> cannot be computed statically, 1 is used instead`, `no node linked to <block> holds a contextual variable named <x>`, `Cannot plug (feeding) ... already connected`, `Duplicate channel / contextual with name "<x>" ignored`.
 
